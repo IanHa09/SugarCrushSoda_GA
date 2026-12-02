@@ -47,16 +47,16 @@ def _env_bool(name: str, default: bool) -> bool:
 # ------------------------------------------------------------
 
 # MSS에서 0번은 모든 모니터를 합친 가상 화면, 첫번째 1, 두번째 2 
-MONITOR_INDEX = 1  # 실제 게임이 실행되는 모니터 번호로 수정 필요 !
+MONITOR_INDEX = 2  # 실제 게임이 실행되는 모니터 번호로 수정 필요 !
 
 # 선택한 모니터의 왼쪽 위를 기준으로 한 게임 보드 영역
 # calibrate_region.py를 실행한 뒤 출력된 값으로 교체 필요 !
 
 BOARD_OFFSET = {
-    "left": 1854,
-    "top": 357,
-    "width": 581,
-    "height": 719,
+    "left": 41,
+    "top": 454,
+    "width": 967,
+    "height": 980,
 }
 
 # 한 레벨의 바깥쪽 직사각형을 기준으로 행과 열 세기.
@@ -81,10 +81,10 @@ CAPTURE_MODE = os.getenv("CAPTURE_MODE", "board")  # board | window | monitor
 # window 모드에서 쓸 영역. 모니터 상대 좌표로 수정 필요 ! 
 
 WINDOW_OFFSET = {
-    "left": 1761,
-    "top": 44,
-    "width": 753,
-    "height": 1348,
+    "left": 0,
+    "top": 27,
+    "width": 1046,
+    "height": 1848,
 }
 # 안전모드 스위치: true면 API/마우스 조작 없이 로컬 실행, false면 실제로 API 호출 및 클릭까지 수행합니다.
 

@@ -1,0 +1,107 @@
+{
+  "nodes": {
+    "screen_dfb5ab45468b": {
+      "id": "screen_dfb5ab45468b",
+      "screen_type": "home",
+      "summary": "게임의 중심 화면으로, 보드 정보와 네비게이션이 포함되어 있음.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_07-46-46\\navigation\\representatives\\screen_dfb5ab45468b.png",
+      "visits": 1,
+      "buttons": [
+        "home",
+        "캘린더",
+        "팀"
+      ],
+      "fingerprint": "a8fae1b4a27cab048ccc6c41f39ddb1987522b525960bcc2a962a962b556b696",
+      "play_flow": false,
+      "role": "home",
+      "tab_index": 2,
+      "tab_name": "홈"
+    },
+    "screen_9843800adadc": {
+      "id": "screen_9843800adadc",
+      "screen_type": "shop",
+      "summary": "게임 내 아이템을 구매하는 화면으로 재화와 상품 정보가 포함되어 있음.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_07-46-46\\navigation\\representatives\\screen_9843800adadc.png",
+      "visits": 1,
+      "buttons": [
+        "shop"
+      ],
+      "fingerprint": "9f00f208c680d2a8d6a8e038d7549342f2aa80fc802ec210d2b4d2b455b424b6",
+      "play_flow": false,
+      "role": "shop",
+      "tab_index": 0,
+      "tab_name": "상점"
+    },
+    "screen_05edc17450ec": {
+      "id": "screen_05edc17450ec",
+      "screen_type": "popup",
+      "summary": "친구 추가 및 메시징 기능에 대한 안내 팝업입니다.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_07-46-46\\navigation\\representatives\\screen_05edc17450ec.png",
+      "visits": 6,
+      "buttons": [
+        "close",
+        "friends",
+        "메시지함",
+        "친구 더 추가"
+      ],
+      "fingerprint": "bf00f870c010a200a2c095f49e308b80f528e550d69482809a809818a4b6a4b6",
+      "play_flow": false,
+      "role": "friends",
+      "tab_index": -1,
+      "tab_name": ""
+    },
+    "screen_29344fc062d0": {
+      "id": "screen_29344fc062d0",
+      "screen_type": "popup",
+      "summary": "친구와 함께 플레이할 때의 이점에 대해 안내하는 팝업입니다.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_07-46-46\\navigation\\representatives\\screen_29344fc062d0.png",
+      "visits": 2,
+      "buttons": [
+        "close",
+        "확인"
+      ],
+      "fingerprint": "35027f027e00fe00f240fec0fe00ff00ff00f52cfd40fe40ff00fe00ff007f00",
+      "play_flow": false,
+      "role": "info_popup",
+      "tab_index": -1,
+      "tab_name": ""
+    }
+  },
+  "edges": [
+    {
+      "source": "screen_dfb5ab45468b",
+      "target": "screen_9843800adadc",
+      "action": "첫째 탭 (작은 가게 처럼 생긴 입구 아이콘, 오른쪽 위에 빨간 느낌표)",
+      "action_key": "8f41cdd12c36748bb803d6eefe73810157aaad95",
+      "failures": 0
+    },
+    {
+      "source": "screen_9843800adadc",
+      "target": "screen_05edc17450ec",
+      "action": "둘째 탭 (분홍색과 하늘색 사람 두 명 대화말 아이콘)",
+      "action_key": "91a48de94b7f1113a5a8888f081197a295b4ffee",
+      "failures": 0
+    },
+    {
+      "source": "screen_05edc17450ec",
+      "target": "screen_29344fc062d0",
+      "action": "정보 아이콘",
+      "action_key": "9b05d4645206114723a6c84553763f5e6917d91b",
+      "failures": 0
+    },
+    {
+      "source": "screen_29344fc062d0",
+      "target": "screen_05edc17450ec",
+      "action": "닫기",
+      "action_key": "04244903515ec733df037bf7f153f86b383a7aef",
+      "failures": 0
+    },
+    {
+      "source": "screen_05edc17450ec",
+      "target": "screen_29344fc062d0",
+      "action": "i 아이콘",
+      "action_key": "01610830f09e25149f45dbda0b0a9fbd01098ce4",
+      "failures": 0
+    }
+  ]
+}

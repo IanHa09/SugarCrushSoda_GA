@@ -1,0 +1,9 @@
+﻿run,node_id,대표 이미지,시스템 타입,시스템 요약,방문 수,gt_id(초안),정답 화면 이름,판정,메모,확인(O/X)
+run_2026-11-05_11-52-21,screen_dfd9a6abae25,output/dream_mania/runs/run_2026-11-05_11-52-21/navigation/representatives/screen_dfd9a6abae25.png,home,게임의 중심 화면으로 레벨 번호 버튼과 메뉴 아이콘이 포함되어 있습니다.,7,D01,"홈(성, 레벨 버튼)",정답,,
+run_2026-11-05_11-52-21,screen_dc59b68ac442,output/dream_mania/runs/run_2026-11-05_11-52-21/navigation/representatives/screen_dc59b68ac442.png,menu,이 화면은 특정 이벤트 지역에 대한 정보를 제공합니다.,9,D02,영역 탭,정답,,
+run_2026-11-05_11-52-21,screen_6deea0a55911,output/dream_mania/runs/run_2026-11-05_11-52-21/navigation/representatives/screen_6deea0a55911.png,menu,순위표와 친구 관련 기능이 포함된 화면입니다.,5,D03,순위표 - 친구 하위 탭,정답,,
+run_2026-11-05_11-52-21,screen_059432a5a347,output/dream_mania/runs/run_2026-11-05_11-52-21/navigation/representatives/screen_059432a5a347.png,menu,"팀 가입을 안내하는 화면입니다. 무료 코인과 생명, 채팅 기능이 포함되어 있습니다.",5,D04,팀 탭(잠김 안내),정답,,
+run_2026-11-05_11-52-21,screen_3086ff05cdbf,output/dream_mania/runs/run_2026-11-05_11-52-21/navigation/representatives/screen_3086ff05cdbf.png,menu,이 화면은 새로운 카드 컬렉션에 대한 정보를 보여줍니다.,4,D05,수집 탭(잠김 안내),정답,,
+run_2026-11-05_11-52-21,screen_020d8f6e6efe,output/dream_mania/runs/run_2026-11-05_11-52-21/navigation/representatives/screen_020d8f6e6efe.png,menu,"환경 설정 화면입니다. 음악, 소리, 속도 및 알림 설정이 포함되어 있습니다.",4,D06,설정,정답,,
+run_2026-11-05_11-52-21,screen_ff9390954fb6,output/dream_mania/runs/run_2026-11-05_11-52-21/navigation/representatives/screen_ff9390954fb6.png,home,게임 중심 화면으로 성과 재화 정보가 포함되어 있습니다.,5,D07,태스크(꾸미기 작업) 화면,정답,,
+run_2026-11-05_11-52-21,screen_74d6591e8133,output/dream_mania/runs/run_2026-11-05_11-52-21/navigation/representatives/screen_74d6591e8133.png,level,레벨 2 시작 화면입니다. 부스터 선택과 플레이 버튼이 포함되어 있습니다.,1,D08,레벨 시작 창,정답,,

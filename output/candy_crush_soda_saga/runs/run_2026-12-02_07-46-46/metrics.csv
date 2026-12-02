@@ -1,0 +1,2 @@
+﻿session,session_id,steps,taps,taps_changed,taps_unchanged,taps_unknown,hit_rate,change_source,refine_used,refine_found,refine_not_found,refine_errors,refine_median_shift_px,back_keys,escapes,restarts,new_screens,cum_screens,new_transitions,cum_transitions,stop
+1,2026-12-02_07-46-46,10,8,6,2,0,0.75,tap_effect,9,6,3,0,101.3,0,3,0,4,4,5,5,other(popup_retry_exit)

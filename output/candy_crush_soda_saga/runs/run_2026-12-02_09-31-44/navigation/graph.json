@@ -1,0 +1,151 @@
+{
+  "nodes": {
+    "screen_248f46889195": {
+      "id": "screen_248f46889195",
+      "screen_type": "home",
+      "summary": "Candy Crush Soda Saga의 홈 화면으로, 레벨 진행 상태, 생명 및 재화 표시가 포함되어 있다.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_09-31-44\\navigation\\representatives\\screen_248f46889195.png",
+      "visits": 6,
+      "buttons": [
+        "home"
+      ],
+      "fingerprint": "a87ae1f4a27cab048ccc6c45f39ddb1987522b525960bcd2a962a962b556b696",
+      "play_flow": false,
+      "role": "home",
+      "tab_index": 2,
+      "tab_name": "홈"
+    },
+    "screen_bf3513328b12": {
+      "id": "screen_bf3513328b12",
+      "screen_type": "shop",
+      "summary": "Candy Crush Soda Saga의 상점 화면으로, 재화를 사용하여 아이템을 구매할 수 있는 옵션이 포함되어 있다.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_09-31-44\\navigation\\representatives\\screen_bf3513328b12.png",
+      "visits": 17,
+      "buttons": [
+        "shop",
+        "작은 스낵",
+        "주간 할인",
+        "특별 상품"
+      ],
+      "fingerprint": "9f00f208c680d2a8d6a8e038d7549342f2aa80fc802ec210d2b4d2b455b424b6",
+      "play_flow": false,
+      "role": "shop",
+      "tab_index": 0,
+      "tab_name": "상점"
+    },
+    "screen_f2d927c001eb": {
+      "id": "screen_f2d927c001eb",
+      "screen_type": "popup",
+      "summary": "Candy Crush Soda Saga의 친구 초대 팝업으로, 친구와 함께하면 더 즐거움을 강조하며 친구를 추가하는 옵션이 포함되어 있다.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_09-31-44\\navigation\\representatives\\screen_f2d927c001eb.png",
+      "visits": 3,
+      "buttons": [
+        "friends",
+        "메시지함",
+        "정보",
+        "친구 더 추가"
+      ],
+      "fingerprint": "bf00f870c010a200a2c095f49e308b80f528e550d69482809a809818a4b6a4b6",
+      "play_flow": false,
+      "role": "friends",
+      "tab_index": 1,
+      "tab_name": "친구"
+    },
+    "screen_0e43c58cc74a": {
+      "id": "screen_0e43c58cc74a",
+      "screen_type": "popup",
+      "summary": "Candy Crush Soda Saga의 팀 초대 안내 팝업으로, 팀원에게 하트를 요청하고 도움을 받을 수 있는 가능한 옵션을 설명하고 있다.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_09-31-44\\navigation\\representatives\\screen_0e43c58cc74a.png",
+      "visits": 2,
+      "buttons": [
+        "별",
+        "알림",
+        "팀",
+        "플레이"
+      ],
+      "fingerprint": "ff00fe00c4809960e568a55881709860cb14e584f420ce00ca00c02092aab2d2",
+      "play_flow": false,
+      "role": "info_popup",
+      "tab_index": 3,
+      "tab_name": "팀"
+    },
+    "screen_a6314d2127c8": {
+      "id": "screen_a6314d2127c8",
+      "screen_type": "popup",
+      "summary": "Candy Crush Soda Saga의 활동 알림 팝업으로, 게임에 참여하여 보상을 받을 수 있는 옵션을 설명하고 있다.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_09-31-44\\navigation\\representatives\\screen_a6314d2127c8.png",
+      "visits": 6,
+      "buttons": [
+        "friends",
+        "별",
+        "알림",
+        "팀",
+        "플레이",
+        "활동"
+      ],
+      "fingerprint": "bf00fe00c000d8c0b1e0f4c0c21cf240d960ce8cc5809e008a00d00c925cb25b",
+      "play_flow": false,
+      "role": "offer_popup",
+      "tab_index": 4,
+      "tab_name": "활동"
+    }
+  },
+  "edges": [
+    {
+      "source": "screen_248f46889195",
+      "target": "screen_bf3513328b12",
+      "action": "첫째 탭 (분홍 하늘색 사람 두 명 대화 풍선 아이콘)",
+      "action_key": "8f41cdd12c36748bb803d6eefe73810157aaad95",
+      "failures": 0
+    },
+    {
+      "source": "screen_bf3513328b12",
+      "target": "screen_f2d927c001eb",
+      "action": "둘째 탭 (말풍선 안에 사람 두 명 아이콘)",
+      "action_key": "91a48de94b7f1113a5a8888f081197a295b4ffee",
+      "failures": 0
+    },
+    {
+      "source": "screen_f2d927c001eb",
+      "target": "screen_248f46889195",
+      "action": "셋째 탭 (노란 별 아이콘 위에 녹색 판 아이콘)",
+      "action_key": "a540c6bda018d2baa737e9c7aa873174525fe2ea",
+      "failures": 0
+    },
+    {
+      "source": "screen_0e43c58cc74a",
+      "target": "screen_bf3513328b12",
+      "action": "첫째 탭 (가게 형태 아이콘, 오른쪽 위 빨간색 느낌표 배지)",
+      "action_key": "8f41cdd12c36748bb803d6eefe73810157aaad95",
+      "failures": 0
+    },
+    {
+      "source": "screen_bf3513328b12",
+      "target": "screen_a6314d2127c8",
+      "action": "뒤로 화살표 (체크 표시)",
+      "action_key": "73de4c736ee8d53794e804864d1add3857d9cb90",
+      "failures": 0
+    },
+    {
+      "source": "screen_bf3513328b12",
+      "target": "screen_248f46889195",
+      "action": "셋째 탭 (별 아이콘)",
+      "action_key": "a540c6bda018d2baa737e9c7aa873174525fe2ea",
+      "failures": 0
+    },
+    {
+      "source": "screen_f2d927c001eb",
+      "target": "screen_a6314d2127c8",
+      "action": "다섯째 탭 (분홍색 체크 마크가 있는 달력 아이콘)",
+      "action_key": "2c72cbcebe2789611ea13fb2119c02c8575e524d",
+      "failures": 0
+    },
+    {
+      "source": "screen_a6314d2127c8",
+      "target": "screen_bf3513328b12",
+      "action": "첫째 탭 (가게 간판과 천막 아이콘)",
+      "action_key": "8f41cdd12c36748bb803d6eefe73810157aaad95",
+      "failures": 0
+    }
+  ]
+}

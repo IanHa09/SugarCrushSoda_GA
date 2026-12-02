@@ -3,12 +3,50 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import numpy as np
 
 from config import BOARD_IMAGE_DETAIL, FULL_IMAGE_DETAIL
 from image_utils import image_to_data_url
+
+# LLM 호출마다 사용량 한 건(dict)을 받는 함수. autodrive가 채점용 기록을 남길 때만 켭니다(usage_sink).
+_usage_sink: Callable[[dict[str, Any]], None] | None = None
+
+
+@contextmanager
+def usage_sink(sink: Callable[[dict[str, Any]], None]) -> Iterator[None]:
+    """이 블록 안에서 일어난 LLM 호출의 사용량(모델·토큰·시간)을 sink로 보냅니다."""
+
+    global _usage_sink
+    previous, _usage_sink = _usage_sink, sink
+    try:
+        yield
+    finally:
+        _usage_sink = previous
+
+
+def _report_usage(label: str, model: str, response, seconds: float) -> None:
+    """응답의 토큰 사용량을 sink로 보냅니다. 기록이 실패해도 요청 결과는 그대로입니다."""
+
+    if _usage_sink is None:
+        return
+    usage = getattr(response, "usage", None)
+    cached = getattr(getattr(usage, "input_tokens_details", None), "cached_tokens", None)
+    try:
+        _usage_sink({
+            "label": label,
+            "model": model,
+            "ok": response is not None,
+            "input_tokens": getattr(usage, "input_tokens", None),
+            "cached_tokens": cached,
+            "output_tokens": getattr(usage, "output_tokens", None),
+            "seconds": round(seconds, 2),
+        })
+    except Exception as error:  # noqa: BLE001 - 측정 기록 실패로 탐색을 멈추지 않습니다.
+        print(f"[USAGE] 사용량 기록 실패: {error}")
 
 
 def model_supports_reasoning(model: str) -> bool:
@@ -71,15 +109,18 @@ def request_structured_vision(
         request["reasoning"] = {"effort": "minimal"}
 
     api_started = time.perf_counter()
+    response = None
     try:
         response = client.responses.parse(**request)
     finally:
+        api_elapsed = time.perf_counter() - api_started
         print(
             f"[{timing_label}] "
             f"image_encode={encode_elapsed:.2f}s, "
-            f"api={time.perf_counter() - api_started:.2f}s, "
+            f"api={api_elapsed:.2f}s, "
             f"total={time.perf_counter() - total_started:.2f}s"
         )
+        _report_usage(timing_label, model, response, api_elapsed)
     if response.output_parsed is None:
         raise RuntimeError(missing_response_message)
     return response.output_parsed

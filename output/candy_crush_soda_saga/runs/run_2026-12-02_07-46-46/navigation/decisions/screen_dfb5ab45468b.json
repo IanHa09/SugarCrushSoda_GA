@@ -1,0 +1,91 @@
+{
+  "screen_type": "home",
+  "screen_role": "home",
+  "summary": "게임의 중심 화면으로, 보드 정보와 네비게이션이 포함되어 있음.",
+  "visible_text": [
+    "4",
+    "8:05",
+    "50",
+    "10",
+    "홈"
+  ],
+  "game_elements": [
+    {
+      "category": "ui",
+      "name": "목표 점수",
+      "evidence": "10"
+    },
+    {
+      "category": "ui",
+      "name": "현재 레벨",
+      "evidence": "9"
+    },
+    {
+      "category": "ui",
+      "name": "하트",
+      "evidence": "4"
+    },
+    {
+      "category": "ui",
+      "name": "재화",
+      "evidence": "50"
+    },
+    {
+      "category": "ui",
+      "name": "이동 수",
+      "evidence": "8:05"
+    }
+  ],
+  "button_candidates": [
+    {
+      "label": "첫째 탭 (작은 가게 처럼 생긴 입구 아이콘, 오른쪽 위에 빨간 느낌표)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.10038240917782026,
+        "y": 0.8685064935064936
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "둘째 탭 (말풍선 안에 사람 두 명 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.3489483747609943,
+        "y": 0.9242424242424242
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "넷째 탭 (사람 세 명 아이콘, 다이아몬드 모양 배경)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.6395793499043977,
+        "y": 0.8685064935064936
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "다섯째 탭 (달력 아이콘, 분홍색 체크 표시)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.9464627151051626,
+        "y": 0.9242424242424242
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    }
+  ],
+  "evidence_notes": [],
+  "uncertainties": []
+}

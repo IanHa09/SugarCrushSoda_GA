@@ -37,7 +37,13 @@
 아는 화면 분석 재사용(2026-10):
   - 직전과 픽셀이 같거나 HOG로 확실히 같은 대표 화면(SCREEN_REUSE_MAX_DISTANCE)이면 LLM을
     부르지 않고 그 화면을 처음 분석한 결과(navigation/decisions/)를 다시 씁니다. 버튼 목록이
-    고정되므로 같은 버튼이 이름만 바뀌어 새 프론티어로 잡히지 않고, 캡처도 새로 저장하지 않습니다.
+    고정되므로 같은 버튼이 이름만 바뀌어 새 프론티어로 잡히지 않고, 조사 기록용 캡처도 새로
+    저장하지 않습니다.
+
+채점용 기록(2026-12, eval/):
+  - 매 스텝 캡처를 navigation/frames/에 JPEG로 남기고 journeys.jsonl의 frame에 경로를 적습니다.
+  - LLM 호출마다 모델·토큰·시간을 navigation/llm_usage.jsonl에 남깁니다(_UsageLog).
+  - 둘 다 기록만 하고 탐색 판단에는 쓰지 않습니다. 저장이 실패해도 탐색은 계속합니다.
 """
 
 from __future__ import annotations
@@ -62,6 +68,7 @@ from action_executor import (
 from capture import capture_bgr
 from capture_modes import capture_bundle
 from game_knowledge import GameProfile, active_profile, screen_policy, screen_type_ids
+from llm_request import usage_sink
 from config import (
     ADB_PATH,
     APP_RESTART_MAX,
@@ -1027,6 +1034,8 @@ def _run_autodrive_step(
     bundle = capture_bundle(
         sct, CAPTURE_MODE, MONITOR_INDEX, BOARD_OFFSET, WINDOW_OFFSET
     )
+    # 채점용 스텝 캡처(eval/). 아는 화면이라 분석을 건너뛴 스텝도 남깁니다.
+    frame = store.save_frame(f"{session_id}_{step:03d}", bundle.full_image)
     recent_records = load_recent_survey_records(SURVEY_DEDUP_SCAN_LIMIT)
     # 탭바 띠가 루트와 다르면 팝업 화면입니다(_is_popup_screen: 탭바 찾기 건너뛰기·팝업 나가기).
     tab_bar_hidden = _tab_bar_hidden(
@@ -1230,6 +1239,7 @@ def _run_autodrive_step(
                 if store.last_hog_match[0] is not None
                 else None
             ),
+            "frame": frame,
         })
 
     def record_without_tap(outcome: str, **extra) -> None:
@@ -1789,6 +1799,18 @@ def _refresh_chrome_bands(chrome: UiChromeStore | None, store: GraphStore) -> No
         store.set_chrome_bands(bands)
 
 
+class _UsageLog:
+    """LLM 호출 사용량을 세션·스텝 번호와 함께 llm_usage.jsonl에 남깁니다(채점용)."""
+
+    def __init__(self, store: GraphStore, session_id: str):
+        self.store = store
+        self.session_id = session_id
+        self.step = 0
+
+    def __call__(self, usage: dict) -> None:
+        self.store.log_usage({"session_id": self.session_id, "step": self.step, **usage})
+
+
 def run_autodrive(
     client,
     max_steps: int = 40,
@@ -1917,9 +1939,11 @@ def run_autodrive(
     stop_reason = f"최대 단계 수 {max_steps}회를 모두 실행했습니다."
     stop_kind = "max_steps"
     steps_run = 0
+    usage_log = _UsageLog(store, session_id)
 
-    with mss.MSS() as sct:
+    with mss.MSS() as sct, usage_sink(usage_log):
         for step in range(1, max_steps + 1):
+            usage_log.step = step
             result = _run_autodrive_step(
                 client,
                 sct,

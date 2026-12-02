@@ -173,6 +173,7 @@
 | 모델 이원화 | `config.SURVEY_MODEL`, `TAP_MODEL` | 화면 전체 분류는 싼 모델(기본 gpt-4o-mini), 누를 버튼 하나의 위치 확인만 위치 인식이 나은 모델(기본 gpt-4.1-mini). 비용이 큰 모델을 꼭 필요한 곳에만 씀 |
 | Pydantic 스키마 검증 | `schemas.py` | 데이터 형식을 선언하고 자동 검증하는 라이브러리. `Literal`로 허용 값을 나열하고(화면 타입은 파일에서 읽음, 6장), `Field(ge=, le=)`로 범위를 제한하며, `@field_validator(mode="after")`로 너무 긴 값은 에러 대신 잘라냄 |
 | 지식·기록 주입 | `survey.analyze_survey_screen`, `agent._format_memory_context`, `survey._format_survey_context` | 조사 프롬프트에 게임 지식 블록(6장)을 넣고, 최근 실패 수나 조사 기록을 짧은 JSON으로 요약해 덧붙임 |
+| 사용량 기록 훅 | `llm_request.usage_sink`, `navigator._UsageLog` | 모든 호출이 `request_structured_vision` 한 곳을 지나므로, 응답의 `usage`(입력·캐시·출력 토큰)와 걸린 시간을 거기서 콜백으로 넘김. `with usage_sink(f):` 블록 안에서만 켜지고(컨텍스트 매니저), autodrive는 세션·스텝 번호를 붙여 `llm_usage.jsonl`에 씀. 콜백이 실패해도 응답은 그대로 돌려줌 |
 
 ## 10. 행동 결정·안전 검증 — `agent.py`, `safety_guard.py`
 
@@ -232,6 +233,7 @@
 | 손상된 줄 건너뛰기 | `storage._parse_jsonl_records` | `JSONDecodeError`가 나면 경고만 출력하고 다음 줄로 넘어감 |
 | run 폴더 분리 | `config.RUN_DIR` | 조사 기록·그래프·원장·대표 이미지·`ui_chrome.json`·지표를 `output/<GAME_SLUG>/runs/<run_id>/` 아래에 모아 게임이나 탐색이 바뀌어도 섞이지 않음 |
 | 포인터 파일로 이어서 실행 | `config._resolve_run_id` | 우선순위: `RUN_ID` 환경변수 → `NEW_RUN`(`--new-run`)이면 새 run_id를 만들어 포인터를 갱신 → `current_run.txt`에 적힌 run 재사용. 여러 번 실행해도 같은 그래프와 원장에 이어서 기록 |
+| 채점용 스텝 캡처 | `GraphStore.save_frame` | 스텝마다 캡처를 `navigation/frames/<세션>_<스텝>.jpg`(JPEG 품질 85, PNG의 약 1/10 크기)로 남기고 `journeys.jsonl`의 `frame`에 경로를 적음. 분석을 재사용한 스텝도 남겨, 대표 이미지로는 안 보이는 합쳐짐·간선 오류를 사람이 확인할 수 있게 함(`eval/`) |
 
 ## 16. 보고서 생성 — `survey_report.py`
 
@@ -298,7 +300,7 @@
 
 | 기법 | 설명 |
 | --- | --- |
-| `unittest` | 파이썬 기본 테스트 프레임워크 (`make test`로 실행, README 기준 340개) |
+| `unittest` | 파이썬 기본 테스트 프레임워크 (`make test`로 실행, README 기준 347개) |
 | `unittest.mock.patch`, `patch.object` | 설정값, API, 마우스·adb 호출을 가짜로 바꿔 네트워크나 실제 입력 없이 검증 |
 | 함수 인자로 의존성 주입 | `wait_for_settle(sleep=, clock=)`, `refine_tap_target(request=)`, `restart_game(sleep=)`처럼 시계·대기·API 요청을 인자로 받아, 테스트에서 실제로 기다리거나 API를 부르지 않고 시간 흐름과 응답을 재현 |
 | 고정 시드 난수 이미지 | `np.random.default_rng(시드)`로 매번 같은 가짜 화면·잡음을 만들어 HOG·공통 띠 검사를 재현 가능하게 함 |

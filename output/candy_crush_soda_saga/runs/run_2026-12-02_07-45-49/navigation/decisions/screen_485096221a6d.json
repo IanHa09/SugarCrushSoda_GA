@@ -1,0 +1,90 @@
+{
+  "screen_type": "play",
+  "screen_role": "level_start",
+  "summary": "매치3 퍼즐을 플레이하는 화면 형식. 목표를 달성하기 위한 격자 보드가 있으며, 남은 이동 수와 점수가 보여짐.",
+  "visible_text": [
+    "20",
+    "목표",
+    "6",
+    "★",
+    "★",
+    "★"
+  ],
+  "game_elements": [
+    {
+      "category": "objective",
+      "name": "목표 아이템",
+      "evidence": "화면 상단에 위치"
+    },
+    {
+      "category": "currency",
+      "name": "이동 수",
+      "evidence": "20이 표시됨"
+    },
+    {
+      "category": "ui",
+      "name": "점수 스타",
+      "evidence": "3개의 별 아이콘"
+    },
+    {
+      "category": "obstacle",
+      "name": "제한 구역",
+      "evidence": "격자판에 있는 X 표시"
+    }
+  ],
+  "button_candidates": [
+    {
+      "label": "설정",
+      "role": "structure",
+      "bbox": {
+        "x1": 1006,
+        "y1": 12,
+        "x2": 1036,
+        "y2": 42
+      },
+      "center": {
+        "x": 0.9761,
+        "y": 0.0146
+      },
+      "region": "top_bar",
+      "confidence": 0.9,
+      "reason": "상단 오른쪽에 작게 위치한 톱니바퀴 아이콘"
+    },
+    {
+      "label": "다음",
+      "role": "progression",
+      "bbox": {
+        "x1": 476,
+        "y1": 1445,
+        "x2": 592,
+        "y2": 1544
+      },
+      "center": {
+        "x": 0.5105,
+        "y": 0.8087
+      },
+      "region": "bottom_nav",
+      "confidence": 0.8,
+      "reason": "화면 맨 아래 중앙에 위치한 버튼"
+    },
+    {
+      "label": "홈",
+      "role": "safe_navigation",
+      "bbox": {
+        "x1": 16,
+        "y1": 1445,
+        "x2": 76,
+        "y2": 1544
+      },
+      "center": {
+        "x": 0.044,
+        "y": 0.8087
+      },
+      "region": "bottom_nav",
+      "confidence": 0.9,
+      "reason": "화면 오른쪽 아래에 위치"
+    }
+  ],
+  "evidence_notes": [],
+  "uncertainties": []
+}
