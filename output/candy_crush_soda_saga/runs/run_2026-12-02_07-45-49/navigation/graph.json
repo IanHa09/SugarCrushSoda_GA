@@ -1,0 +1,45 @@
+{
+  "nodes": {
+    "screen_485096221a6d": {
+      "id": "screen_485096221a6d",
+      "screen_type": "play",
+      "summary": "매치3 퍼즐을 플레이하는 화면 형식. 목표를 달성하기 위한 격자 보드가 있으며, 남은 이동 수와 점수가 보여짐.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_07-45-49\\navigation\\representatives\\screen_485096221a6d.png",
+      "visits": 1,
+      "buttons": [
+        "home",
+        "settings",
+        "다음"
+      ],
+      "fingerprint": "f331b96acb28b5c0f544b162dcc4f220d2b076a0d396eeec8c98c964cb241380",
+      "play_flow": false,
+      "role": "level_start",
+      "tab_index": -1,
+      "tab_name": ""
+    },
+    "screen_be5f81b2a6c1": {
+      "id": "screen_be5f81b2a6c1",
+      "screen_type": "popup",
+      "summary": "게임을 계속하기 위해 생명을 충전하라는 알림 팝업.",
+      "representative": "output\\candy_crush_soda_saga\\runs\\run_2026-12-02_07-45-49\\navigation\\representatives\\screen_be5f81b2a6c1.png",
+      "visits": 1,
+      "buttons": [
+        "계속 플레이"
+      ],
+      "fingerprint": "1d463d421e8639c230c230c2725035523642244635428d13c99106b4cea29ae5",
+      "play_flow": true,
+      "role": "out_of_lives",
+      "tab_index": 0,
+      "tab_name": "홈"
+    }
+  },
+  "edges": [
+    {
+      "source": "screen_485096221a6d",
+      "target": "screen_be5f81b2a6c1",
+      "action": "뒤로(키)",
+      "action_key": "73de4c736ee8d53794e804864d1add3857d9cb90",
+      "failures": 0
+    }
+  ]
+}

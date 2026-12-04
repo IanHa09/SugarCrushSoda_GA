@@ -1,0 +1,209 @@
+{
+  "screen_type": "shop",
+  "screen_role": "shop",
+  "summary": "게임 내 아이템을 구매하는 화면으로 재화와 상품 정보가 포함되어 있음.",
+  "visible_text": [
+    "상점",
+    "특별 상품",
+    "작은 스낵!",
+    "주간 할인",
+    "골드 특가"
+  ],
+  "game_elements": [
+    {
+      "category": "monetization",
+      "name": "Gold",
+      "evidence": "50 재화"
+    },
+    {
+      "category": "monetization",
+      "name": "Special Items",
+      "evidence": "상품 리스트"
+    },
+    {
+      "category": "monetization",
+      "name": "Weekly Discount",
+      "evidence": "할인 정보"
+    },
+    {
+      "category": "monetization",
+      "name": "Gold Offers",
+      "evidence": "금액과 품목"
+    },
+    {
+      "category": "monetization",
+      "name": "Snacks",
+      "evidence": "작은 스낵 상품"
+    }
+  ],
+  "button_candidates": [
+    {
+      "label": "뒤로 화살표 아이콘",
+      "role": "safe_navigation",
+      "bbox": null,
+      "center": {
+        "x": 0.9674952198852772,
+        "y": 0.8993506493506493
+      },
+      "region": "unknown",
+      "confidence": 1.0,
+      "reason": "새 화면 나가기 찾기"
+    },
+    {
+      "label": "둘째 탭 (분홍색과 하늘색 사람 두 명 대화말 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.2294455066921606,
+        "y": 0.9431818181818182
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "셋째 탭 (노란 별 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.5478011472275335,
+        "y": 0.9242424242424242
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "넷째 탭 (분홍색과 하얀색 사람 두 명 다이아몬드형 배경 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.7466539196940727,
+        "y": 0.9242424242424242
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "다섯째 탭 (달력에 분홍 체크 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.9464627151051626,
+        "y": 0.9242424242424242
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "₩5,500",
+      "role": "risky_monetization",
+      "bbox": {
+        "x1": 514,
+        "y1": 1368,
+        "x2": 674,
+        "y2": 1404
+      },
+      "center": {
+        "x": 0.5679,
+        "y": 0.75
+      },
+      "region": "content",
+      "confidence": 0.8,
+      "reason": "상품 구매를 위한 가격 표시"
+    },
+    {
+      "label": "₩5,500",
+      "role": "risky_monetization",
+      "bbox": {
+        "x1": 514,
+        "y1": 1664,
+        "x2": 674,
+        "y2": 1700
+      },
+      "center": {
+        "x": 0.5679,
+        "y": 0.9102
+      },
+      "region": "content",
+      "confidence": 0.8,
+      "reason": "상품 구매를 위한 가격 표시"
+    },
+    {
+      "label": "이벤트 혜택",
+      "role": "risky_monetization",
+      "bbox": {
+        "x1": 464,
+        "y1": 1332,
+        "x2": 740,
+        "y2": 1365
+      },
+      "center": {
+        "x": 0.5755,
+        "y": 0.7297
+      },
+      "region": "content",
+      "confidence": 0.8,
+      "reason": "이벤트 관련 상품명"
+    },
+    {
+      "label": "10",
+      "role": "risky_monetization",
+      "bbox": {
+        "x1": 80,
+        "y1": 970,
+        "x2": 250,
+        "y2": 1010
+      },
+      "center": {
+        "x": 0.1577,
+        "y": 0.5357
+      },
+      "region": "content",
+      "confidence": 0.8,
+      "reason": "재화의 수량 표시"
+    },
+    {
+      "label": "30",
+      "role": "risky_monetization",
+      "bbox": {
+        "x1": 267,
+        "y1": 970,
+        "x2": 417,
+        "y2": 1010
+      },
+      "center": {
+        "x": 0.327,
+        "y": 0.5357
+      },
+      "region": "content",
+      "confidence": 0.8,
+      "reason": "재화의 수량 표시"
+    },
+    {
+      "label": "60",
+      "role": "risky_monetization",
+      "bbox": {
+        "x1": 442,
+        "y1": 970,
+        "x2": 592,
+        "y2": 1010
+      },
+      "center": {
+        "x": 0.4943,
+        "y": 0.5357
+      },
+      "region": "content",
+      "confidence": 0.8,
+      "reason": "재화의 수량 표시"
+    }
+  ],
+  "evidence_notes": [
+    "화면 디자인 연구에 따른 향후 유사 화면 흐름을 위한 기반 자료 필요."
+  ],
+  "uncertainties": [
+    "금액이 있는 상품은 리스크가 있음."
+  ]
+}

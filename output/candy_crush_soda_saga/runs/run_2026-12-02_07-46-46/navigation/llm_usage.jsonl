@@ -1,0 +1,18 @@
+{"session_id": "2026-12-02_07-46-46", "step": 1, "label": "SURVEY TIMING", "model": "gpt-4o-mini", "ok": true, "input_tokens": 40476, "cached_tokens": 0, "output_tokens": 363, "seconds": 10.31}
+{"session_id": "2026-12-02_07-46-46", "step": 1, "label": "NAV TABS TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 1245, "cached_tokens": 0, "output_tokens": 210, "seconds": 3.84}
+{"session_id": "2026-12-02_07-46-46", "step": 1, "label": "TAP REFINE TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 2450, "cached_tokens": 0, "output_tokens": 39, "seconds": 3.09}
+{"session_id": "2026-12-02_07-46-46", "step": 2, "label": "SURVEY TIMING", "model": "gpt-4o-mini", "ok": true, "input_tokens": 40512, "cached_tokens": 2816, "output_tokens": 631, "seconds": 8.39}
+{"session_id": "2026-12-02_07-46-46", "step": 2, "label": "NAV TABS TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 1245, "cached_tokens": 0, "output_tokens": 213, "seconds": 3.7}
+{"session_id": "2026-12-02_07-46-46", "step": 2, "label": "EXIT FINDER TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 1720, "cached_tokens": 0, "output_tokens": 35, "seconds": 1.91}
+{"session_id": "2026-12-02_07-46-46", "step": 2, "label": "TAP REFINE TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 2444, "cached_tokens": 0, "output_tokens": 44, "seconds": 2.21}
+{"session_id": "2026-12-02_07-46-46", "step": 3, "label": "SURVEY TIMING", "model": "gpt-4o-mini", "ok": true, "input_tokens": 40556, "cached_tokens": 0, "output_tokens": 473, "seconds": 8.9}
+{"session_id": "2026-12-02_07-46-46", "step": 3, "label": "EXIT FINDER TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 1720, "cached_tokens": 0, "output_tokens": 31, "seconds": 2.18}
+{"session_id": "2026-12-02_07-46-46", "step": 4, "label": "SURVEY TIMING", "model": "gpt-4o-mini", "ok": true, "input_tokens": 40596, "cached_tokens": 0, "output_tokens": 266, "seconds": 5.98}
+{"session_id": "2026-12-02_07-46-46", "step": 4, "label": "EXIT FINDER TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 1720, "cached_tokens": 0, "output_tokens": 31, "seconds": 2.43}
+{"session_id": "2026-12-02_07-46-46", "step": 4, "label": "TAP REFINE TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 2430, "cached_tokens": 0, "output_tokens": 36, "seconds": 1.9}
+{"session_id": "2026-12-02_07-46-46", "step": 5, "label": "TAP REFINE TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 2434, "cached_tokens": 0, "output_tokens": 44, "seconds": 2.1}
+{"session_id": "2026-12-02_07-46-46", "step": 6, "label": "TAP REFINE TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 1733, "cached_tokens": 0, "output_tokens": 33, "seconds": 2.2}
+{"session_id": "2026-12-02_07-46-46", "step": 7, "label": "TAP REFINE TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 2438, "cached_tokens": 0, "output_tokens": 34, "seconds": 2.01}
+{"session_id": "2026-12-02_07-46-46", "step": 8, "label": "TAP REFINE TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 2433, "cached_tokens": 0, "output_tokens": 29, "seconds": 1.9}
+{"session_id": "2026-12-02_07-46-46", "step": 9, "label": "EXIT FINDER TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 1720, "cached_tokens": 0, "output_tokens": 31, "seconds": 1.74}
+{"session_id": "2026-12-02_07-46-46", "step": 10, "label": "TAP REFINE TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 2430, "cached_tokens": 1664, "output_tokens": 38, "seconds": 2.2}

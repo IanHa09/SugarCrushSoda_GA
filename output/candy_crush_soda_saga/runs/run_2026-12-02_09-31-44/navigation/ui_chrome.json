@@ -1,0 +1,235 @@
+{
+  "bands": {
+    "top": 141,
+    "bottom": 196,
+    "height": 1848,
+    "width": 1046,
+    "support": 3
+  },
+  "bands_node_ids": [
+    "screen_248f46889195",
+    "screen_bf3513328b12",
+    "screen_f2d927c001eb",
+    "screen_0e43c58cc74a",
+    "screen_a6314d2127c8"
+  ],
+  "actions": {
+    "8f41cdd12c36748bb803d6eefe73810157aaad95": {
+      "label": "첫째 탭 (분홍 하늘색 사람 두 명 대화 풍선 아이콘)",
+      "positions": {
+        "screen_248f46889195": [
+          199.0,
+          1746.0
+        ],
+        "screen_f2d927c001eb": [
+          109.0,
+          1755.0
+        ],
+        "screen_0e43c58cc74a": [
+          82.0,
+          1797.0
+        ],
+        "screen_a6314d2127c8": [
+          106.0,
+          1724.0
+        ]
+      },
+      "regions": {
+        "screen_248f46889195": "bottom_nav",
+        "screen_f2d927c001eb": "bottom_nav",
+        "screen_0e43c58cc74a": "bottom_nav",
+        "screen_a6314d2127c8": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "91a48de94b7f1113a5a8888f081197a295b4ffee": {
+      "label": "둘째 탭 (분홍 하늘색 사람 두 명 대화 풍선 아이콘)",
+      "positions": {
+        "screen_248f46889195": [
+          317.0,
+          1746.0
+        ],
+        "screen_bf3513328b12": [
+          318.0,
+          1711.0
+        ],
+        "screen_0e43c58cc74a": [
+          191.0,
+          1795.0
+        ],
+        "screen_a6314d2127c8": [
+          272.0,
+          1722.0
+        ]
+      },
+      "regions": {
+        "screen_248f46889195": "bottom_nav",
+        "screen_bf3513328b12": "bottom_nav",
+        "screen_0e43c58cc74a": "bottom_nav",
+        "screen_a6314d2127c8": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "447b189ef2c5793f47a4221d2b556571d8807bc0": {
+      "label": "넷째 탭 (세 명 사람 아이콘)",
+      "positions": {
+        "screen_248f46889195": [
+          659.0,
+          1746.0
+        ],
+        "screen_bf3513328b12": [
+          734.0,
+          1711.0
+        ],
+        "screen_f2d927c001eb": [
+          750.0,
+          1755.0
+        ],
+        "screen_a6314d2127c8": [
+          781.0,
+          1708.0
+        ]
+      },
+      "regions": {
+        "screen_248f46889195": "bottom_nav",
+        "screen_bf3513328b12": "bottom_nav",
+        "screen_f2d927c001eb": "bottom_nav",
+        "screen_a6314d2127c8": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "2c72cbcebe2789611ea13fb2119c02c8575e524d": {
+      "label": "다섯째 탭 (달력 아이콘, 분홍색 체크표시)",
+      "positions": {
+        "screen_248f46889195": [
+          848.0,
+          1746.0
+        ],
+        "screen_bf3513328b12": [
+          944.0,
+          1711.0
+        ],
+        "screen_f2d927c001eb": [
+          963.0,
+          1755.0
+        ],
+        "screen_0e43c58cc74a": [
+          990.0,
+          1708.0
+        ]
+      },
+      "regions": {
+        "screen_248f46889195": "bottom_nav",
+        "screen_bf3513328b12": "bottom_nav",
+        "screen_f2d927c001eb": "bottom_nav",
+        "screen_0e43c58cc74a": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "a540c6bda018d2baa737e9c7aa873174525fe2ea": {
+      "label": "셋째 탭 (별 아이콘)",
+      "positions": {
+        "screen_bf3513328b12": [
+          525.0,
+          1711.0
+        ],
+        "screen_f2d927c001eb": [
+          534.0,
+          1755.0
+        ],
+        "screen_0e43c58cc74a": [
+          396.0,
+          1793.0
+        ],
+        "screen_a6314d2127c8": [
+          435.0,
+          1717.0
+        ]
+      },
+      "regions": {
+        "screen_bf3513328b12": "bottom_nav",
+        "screen_f2d927c001eb": "bottom_nav",
+        "screen_0e43c58cc74a": "bottom_nav",
+        "screen_a6314d2127c8": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "a9ea510bf860fa6066414c67a4201b5c91672a54": {
+      "label": "주간 할인",
+      "positions": {
+        "screen_bf3513328b12": [
+          522.5,
+          836.0
+        ]
+      },
+      "regions": {
+        "screen_bf3513328b12": "content"
+      },
+      "height": 1848
+    },
+    "20472f26b7148526e791015f515734a1c1df6767": {
+      "label": "특별 상품",
+      "positions": {
+        "screen_bf3513328b12": [
+          522.5,
+          450.0
+        ]
+      },
+      "regions": {
+        "screen_bf3513328b12": "content"
+      },
+      "height": 1848
+    },
+    "3199dd1d12731f8705b23a811ddbe11afa1ec288": {
+      "label": "작은 스낵!",
+      "positions": {
+        "screen_bf3513328b12": [
+          522.5,
+          569.9
+        ]
+      },
+      "regions": {
+        "screen_bf3513328b12": "content"
+      },
+      "height": 1848
+    },
+    "73de4c736ee8d53794e804864d1add3857d9cb90": {
+      "label": "뒤로 화살표 (체크 표시)",
+      "positions": {
+        "screen_bf3513328b12": [
+          969.0,
+          1711.0
+        ]
+      },
+      "regions": {
+        "screen_bf3513328b12": "unknown"
+      },
+      "height": 1848
+    },
+    "9b05d4645206114723a6c84553763f5e6917d91b": {
+      "label": "정보 아이콘",
+      "positions": {
+        "screen_f2d927c001eb": [
+          80.0,
+          150.1
+        ],
+        "screen_a6314d2127c8": [
+          276.0,
+          105.0
+        ]
+      },
+      "regions": {
+        "screen_f2d927c001eb": "top_bar",
+        "screen_a6314d2127c8": "unknown"
+      },
+      "height": 1848
+    }
+  },
+  "global_actions": [
+    "8f41cdd12c36748bb803d6eefe73810157aaad95",
+    "91a48de94b7f1113a5a8888f081197a295b4ffee",
+    "447b189ef2c5793f47a4221d2b556571d8807bc0",
+    "2c72cbcebe2789611ea13fb2119c02c8575e524d",
+    "a540c6bda018d2baa737e9c7aa873174525fe2ea"
+  ]
+}

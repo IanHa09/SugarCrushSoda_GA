@@ -1,0 +1,6 @@
+{"session_id": "2026-12-02_07-45-49", "step": 1, "label": "SURVEY TIMING", "model": "gpt-4o-mini", "ok": true, "input_tokens": 40476, "cached_tokens": 0, "output_tokens": 530, "seconds": 9.95}
+{"session_id": "2026-12-02_07-45-49", "step": 2, "label": "SURVEY TIMING", "model": "gpt-4o-mini", "ok": true, "input_tokens": 40529, "cached_tokens": 0, "output_tokens": 317, "seconds": 6.46}
+{"session_id": "2026-12-02_07-45-49", "step": 2, "label": "NAV TABS TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 1245, "cached_tokens": 0, "output_tokens": 149, "seconds": 3.95}
+{"session_id": "2026-12-02_07-45-49", "step": 2, "label": "EXIT FINDER TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 1720, "cached_tokens": 0, "output_tokens": 30, "seconds": 2.74}
+{"session_id": "2026-12-02_07-45-49", "step": 2, "label": "EXIT FINDER TIMING", "model": "gpt-4.1-mini", "ok": true, "input_tokens": 1811, "cached_tokens": 0, "output_tokens": 30, "seconds": 2.22}
+{"session_id": "2026-12-02_07-45-49", "step": 3, "label": "SURVEY TIMING", "model": "gpt-4o-mini", "ok": false, "input_tokens": null, "cached_tokens": null, "output_tokens": null, "seconds": 9.23}

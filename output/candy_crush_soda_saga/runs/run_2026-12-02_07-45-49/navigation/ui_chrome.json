@@ -1,0 +1,15 @@
+{
+  "bands": {
+    "top": 0,
+    "bottom": 0,
+    "height": 0,
+    "width": 0,
+    "support": 0
+  },
+  "bands_node_ids": [
+    "screen_485096221a6d",
+    "screen_be5f81b2a6c1"
+  ],
+  "actions": {},
+  "global_actions": []
+}

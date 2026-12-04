@@ -1,0 +1,61 @@
+{
+  "screen_type": "popup",
+  "screen_role": "info_popup",
+  "summary": "친구와 함께 플레이할 때의 이점에 대해 안내하는 팝업입니다.",
+  "visible_text": [
+    "친구들과 함께하면 더 즐거워요!",
+    "친구는 하트를 보내주고 어려운 상황에서",
+    "당신을 도와줄 수 있어요.",
+    "확인"
+  ],
+  "game_elements": [
+    {
+      "category": "ui",
+      "name": "X 아이콘",
+      "evidence": "팝업 오른쪽 위에 위치한 닫기 버튼"
+    },
+    {
+      "category": "ui",
+      "name": "확인 버튼",
+      "evidence": "팝업 하단에 위치한 확인 버튼"
+    }
+  ],
+  "button_candidates": [
+    {
+      "label": "확인",
+      "role": "progression",
+      "bbox": {
+        "x1": 362,
+        "y1": 1557,
+        "x2": 684,
+        "y2": 1670
+      },
+      "center": {
+        "x": 0.5,
+        "y": 0.8731
+      },
+      "region": "popup",
+      "confidence": 0.95,
+      "reason": "확인 버튼으로 다음 화면으로 진행하는 기능"
+    },
+    {
+      "label": "닫기",
+      "role": "safe_navigation",
+      "bbox": {
+        "x1": 967,
+        "y1": 36,
+        "x2": 1044,
+        "y2": 112
+      },
+      "center": {
+        "x": 0.9613,
+        "y": 0.04
+      },
+      "region": "popup",
+      "confidence": 0.95,
+      "reason": "팝업을 닫는 기능"
+    }
+  ],
+  "evidence_notes": [],
+  "uncertainties": []
+}

@@ -1,0 +1,154 @@
+{
+  "bands": {
+    "top": 0,
+    "bottom": 196,
+    "height": 1848,
+    "width": 1046,
+    "support": 3
+  },
+  "bands_node_ids": [
+    "screen_dfb5ab45468b",
+    "screen_9843800adadc",
+    "screen_05edc17450ec",
+    "screen_29344fc062d0"
+  ],
+  "actions": {
+    "8f41cdd12c36748bb803d6eefe73810157aaad95": {
+      "label": "첫째 탭 (작은 가게 처럼 생긴 입구 아이콘, 오른쪽 위에 빨간 느낌표)",
+      "positions": {
+        "screen_dfb5ab45468b": [
+          105.0,
+          1605.0
+        ]
+      },
+      "regions": {
+        "screen_dfb5ab45468b": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "91a48de94b7f1113a5a8888f081197a295b4ffee": {
+      "label": "둘째 탭 (말풍선 안에 사람 두 명 아이콘)",
+      "positions": {
+        "screen_dfb5ab45468b": [
+          365.0,
+          1708.0
+        ],
+        "screen_9843800adadc": [
+          240.0,
+          1743.0
+        ]
+      },
+      "regions": {
+        "screen_dfb5ab45468b": "bottom_nav",
+        "screen_9843800adadc": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "447b189ef2c5793f47a4221d2b556571d8807bc0": {
+      "label": "넷째 탭 (사람 세 명 아이콘, 다이아몬드 모양 배경)",
+      "positions": {
+        "screen_dfb5ab45468b": [
+          669.0,
+          1605.0
+        ],
+        "screen_9843800adadc": [
+          781.0,
+          1708.0
+        ]
+      },
+      "regions": {
+        "screen_dfb5ab45468b": "bottom_nav",
+        "screen_9843800adadc": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "2c72cbcebe2789611ea13fb2119c02c8575e524d": {
+      "label": "다섯째 탭 (달력 아이콘, 분홍색 체크 표시)",
+      "positions": {
+        "screen_dfb5ab45468b": [
+          990.0,
+          1708.0
+        ],
+        "screen_9843800adadc": [
+          990.0,
+          1708.0
+        ]
+      },
+      "regions": {
+        "screen_dfb5ab45468b": "bottom_nav",
+        "screen_9843800adadc": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "a540c6bda018d2baa737e9c7aa873174525fe2ea": {
+      "label": "셋째 탭 (노란 별 아이콘)",
+      "positions": {
+        "screen_9843800adadc": [
+          573.0,
+          1708.0
+        ]
+      },
+      "regions": {
+        "screen_9843800adadc": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "73de4c736ee8d53794e804864d1add3857d9cb90": {
+      "label": "뒤로 화살표 아이콘",
+      "positions": {
+        "screen_9843800adadc": [
+          1012.0,
+          1662.0
+        ]
+      },
+      "regions": {
+        "screen_9843800adadc": "unknown"
+      },
+      "height": 1848
+    },
+    "9b05d4645206114723a6c84553763f5e6917d91b": {
+      "label": "정보 아이콘",
+      "positions": {
+        "screen_05edc17450ec": [
+          92.0,
+          92.0
+        ]
+      },
+      "regions": {
+        "screen_05edc17450ec": "unknown"
+      },
+      "height": 1848
+    },
+    "fa32c13c1ead798eebc9528e4068e9bce20c1fb4": {
+      "label": "친구 아이콘",
+      "positions": {
+        "screen_05edc17450ec": [
+          192.0,
+          1595.0
+        ]
+      },
+      "regions": {
+        "screen_05edc17450ec": "bottom_nav"
+      },
+      "height": 1848
+    },
+    "8a9519cb613e4ac814c864c54c3cdb746f0a7a7c": {
+      "label": "메시지함 아이콘",
+      "positions": {
+        "screen_05edc17450ec": [
+          335.0,
+          1595.0
+        ]
+      },
+      "regions": {
+        "screen_05edc17450ec": "bottom_nav"
+      },
+      "height": 1848
+    }
+  },
+  "global_actions": [
+    "91a48de94b7f1113a5a8888f081197a295b4ffee",
+    "447b189ef2c5793f47a4221d2b556571d8807bc0",
+    "2c72cbcebe2789611ea13fb2119c02c8575e524d"
+  ]
+}

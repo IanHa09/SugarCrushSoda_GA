@@ -1,0 +1,119 @@
+{
+  "screen_type": "popup",
+  "screen_role": "friends",
+  "summary": "친구 추가 및 메시징 기능에 대한 안내 팝업입니다.",
+  "visible_text": [
+    "친구",
+    "메시지함",
+    "친구들과 함께하면 더 즐거워요!",
+    "친구는 하트를 보내주고 어려운 상황에서 당신을 도와줄 수 있어요.",
+    "계속 플레이해 소설을 해주세요!",
+    "친구 더 추가"
+  ],
+  "game_elements": [
+    {
+      "category": "ui",
+      "name": "정보 아이콘",
+      "evidence": "왼쪽 위의 'i' 아이콘"
+    },
+    {
+      "category": "ui",
+      "name": "친구 탭",
+      "evidence": "위쪽의 '친구' 탭"
+    },
+    {
+      "category": "ui",
+      "name": "메시지함 탭",
+      "evidence": "위쪽의 '메시지함' 탭"
+    },
+    {
+      "category": "ui",
+      "name": "친구 더 추가 버튼",
+      "evidence": "팝업 하단의 '친구 더 추가' 버튼"
+    }
+  ],
+  "button_candidates": [
+    {
+      "label": "정보 아이콘",
+      "role": "safe_navigation",
+      "bbox": null,
+      "center": {
+        "x": 0.08795411089866156,
+        "y": 0.049783549783549784
+      },
+      "region": "unknown",
+      "confidence": 1.0,
+      "reason": "새 화면 나가기 찾기"
+    },
+    {
+      "label": "닫기",
+      "role": "safe_navigation",
+      "bbox": {
+        "x1": 8,
+        "y1": 8,
+        "x2": 72,
+        "y2": 72
+      },
+      "center": {
+        "x": 0.0382,
+        "y": 0.0216
+      },
+      "region": "popup",
+      "confidence": 0.9,
+      "reason": "팝업을 닫기 위한 아이콘입니다."
+    },
+    {
+      "label": "친구 더 추가",
+      "role": "progression",
+      "bbox": {
+        "x1": 399,
+        "y1": 1530,
+        "x2": 647,
+        "y2": 1660
+      },
+      "center": {
+        "x": 0.5,
+        "y": 0.8631
+      },
+      "region": "popup",
+      "confidence": 0.8,
+      "reason": "친구를 추가하기 위한 진행 버튼입니다."
+    },
+    {
+      "label": "친구 아이콘",
+      "role": "safe_navigation",
+      "bbox": {
+        "x1": 113,
+        "y1": 1530,
+        "x2": 271,
+        "y2": 1660
+      },
+      "center": {
+        "x": 0.1836,
+        "y": 0.8631
+      },
+      "region": "bottom_nav",
+      "confidence": 0.8,
+      "reason": "네비게이션 바의 친구 아이콘입니다."
+    },
+    {
+      "label": "메시지함 아이콘",
+      "role": "safe_navigation",
+      "bbox": {
+        "x1": 271,
+        "y1": 1530,
+        "x2": 399,
+        "y2": 1660
+      },
+      "center": {
+        "x": 0.3203,
+        "y": 0.8631
+      },
+      "region": "bottom_nav",
+      "confidence": 0.8,
+      "reason": "네비게이션 바의 메시지함 아이콘입니다."
+    }
+  ],
+  "evidence_notes": [],
+  "uncertainties": []
+}
