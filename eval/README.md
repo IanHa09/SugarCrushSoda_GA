@@ -71,14 +71,23 @@ CSV는 엑셀에서 바로 열리도록 UTF-8(BOM)로 저장했다.
 ## 채점 방법
 
 ```
-python eval/score.py dream_mania                     # node_labels에 있는 autodrive run 전부
-python eval/score.py dream_mania <run 폴더> <run 폴더>   # 특정 run(UI-KOBE run 포함)
+python eval/score.py dream_mania                     # node_labels에 있는 run 전부(세 시스템 폴더에서 찾음)
+python eval/score.py dream_mania --since 2026-12-16 --out eval/results/dream_mania.md  # 본 실험 run만, md로 저장
+python eval/score.py dream_mania <run 폴더> <run 폴더>   # 특정 run(라벨 전 새 run 포함)
 python eval/score.py dream_mania <run 폴더> --edges 20  # M5 간선 확인 페이지도 만듦
 python eval/score.py dream_mania <run 폴더> --add-unlabeled  # 라벨 없는 노드를 라벨 CSV에 추가
 ```
 
 1. run을 돌린 뒤 `--add-unlabeled`를 붙여 한 번 실행하면, 라벨 없는 노드가 `node_labels/<게임>.csv` 끝에 빈 `gt_id`로 추가된다. `대표 이미지` 칸에 그 노드를 처음 본 스텝 캡처 경로가 들어가니, 사진을 보고 `gt_id`를 채운다(비어 있으면 `?`로 센다).
-2. 다시 실행하면 표 두 개(화면 지표, 비용·발견 곡선)가 나온다.
+2. 다시 실행하면 표 세 개(시스템별 평균(범위), run별 화면 지표, run별 비용·발견 곡선)가 나온다. run 폴더를 안 주면 라벨 CSV의 run 이름으로 아래 폴더에서 찾고, 폴더 위치로 시스템을 정한다. GUI-explorer 어댑터도 같은 형식으로 아래 위치에 쓰면 그대로 채점된다.
+
+   | 시스템 | run 폴더(SugarCrushSoda_GA 기준) |
+   |---|---|
+   | autodrive | `output/<게임>/runs/` |
+   | UI-KOBE | `../UI-KOBE/ldplayer/runs/<게임>/` |
+   | GUI-explorer | `baselines/gui_explorer/runs/<게임>/` |
+
+   시스템별 평균은 표에 들어간 run을 그대로 평균하므로, 본 실험만 보려면 `--since <실험 날짜>`를 붙인다. 비용($)은 `score.py`의 `PRICES`(OpenAI 표준 가격, 캐시 할인 없음)로 계산하고, 가격표에 없는 모델(예: Qwen)이 섞이면 `-`로 둔다.
 3. `--edges 20`으로 만든 `edge_check/<run>.html`을 열어 틀린 간선 번호를 적는다. M5 = 1 − 틀린 수 ÷ 고른 수. 간선은 고정 시드로 고르므로 다시 실행해도 같다.
 
 ## 공정성 규칙
@@ -167,5 +176,9 @@ python eval/score.py dream_mania <run 폴더> --add-unlabeled  # 라벨 없는 �
   - C18 지원 센터를 캔디 정답 목록에 넣음. UI-KOBE 시험 run에서 처음 봤고, 드림 매니아 D12 서포트와 같은 기준으로 게임 안 화면이다. 정답 목록을 커밋으로 고정하기 전이라 목록에 넣었다(고정 뒤에 나온 화면은 공정성 규칙대로 '추가 발견'으로 따로 적음). 캔디 분모 15 → 16, 점수 표 갱신.
   - 시험 run 2개의 노드 라벨 10개를 `node_labels/candy_crush_soda_saga.csv`에 추가.
   - `score.py`: run 폴더를 안 주면 `output/`에 폴더가 있는 run만 채점(UI-KOBE run은 폴더를 직접 넣음).
+
+- 12-15: 세 시스템 한 번에 채점.
+  - run 폴더를 안 주면 라벨에 있는 run을 autodrive·UI-KOBE·GUI-explorer 폴더에서 찾음. 표에 시스템 칸 추가.
+  - 시스템별 평균(범위) 표, 비용($) 칸, `--since`(날짜 이후 run만), `--out`(md 저장) 추가. 지표 정의(M1~M8)는 그대로.
 
 CSV를 엑셀에서 직접 고친다면, 저장할 때 'CSV UTF-8(쉼표로 분리)'을 골라야 한글이 깨지지 않는다.

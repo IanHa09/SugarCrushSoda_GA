@@ -1,8 +1,9 @@
 """베이스라인 비교 채점: 정답 화면 목록 + 노드 라벨 + run 기록으로 지표(M1~M8)를 계산합니다.
 
 사용법(SugarCrushSoda_GA 폴더에서):
-    python eval/score.py dream_mania                 # node_labels에 있는 autodrive run 전부
-    python eval/score.py dream_mania <run 폴더> ...   # 특정 run(UI-KOBE run 포함)
+    python eval/score.py dream_mania                 # node_labels에 있는 run 전부(세 시스템 폴더에서 찾음)
+    python eval/score.py dream_mania --since 2026-12-16 --out eval/results/dream_mania.md   # 본 실험 run만, md로 저장
+    python eval/score.py dream_mania <run 폴더> ...   # 특정 run(라벨 전 새 run 포함)
     python eval/score.py dream_mania <run 폴더> --edges 20   # 간선 확인 페이지(M5)도 만듦
     python eval/score.py dream_mania <run 폴더> --add-unlabeled   # 라벨 없는 노드를 라벨 CSV에 추가
 
@@ -10,7 +11,7 @@ run 폴더(바로 아래나 navigation/ 아래)에 필요한 기록:
     journeys.jsonl   스텝마다 한 줄. screen_id(화면을 안 본 스텝은 비움), session_id, executed, selected_button,
                      frame, blocked
     llm_usage.jsonl  LLM 호출마다 한 줄(없으면 비용 칸은 '-'). model, input_tokens, output_tokens, seconds
-라벨 규칙은 eval/README.md. 정답지는 채점에만 씁니다(에이전트 코드는 eval/을 읽지 않음).
+시스템별 run 폴더 위치는 SYSTEMS. 라벨 규칙은 eval/README.md. 정답지는 채점에만 씁니다(에이전트 코드는 eval/을 읽지 않음).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import csv
 import html
 import json
 import random
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -27,6 +29,14 @@ EVAL_DIR = Path(__file__).resolve().parent
 COUNTED = ("관측됨", "관측됨(수동)")  # 분모에 들어가는 상태
 EXTRA = ("분모 제외", "도달 불가")  # 찾으면 '추가 발견'
 CHECKPOINTS = (25, 50, 100, 150)  # 발견 곡선(M8)을 보는 스텝
+# 시스템마다 run 폴더 위치(SugarCrushSoda_GA 기준). 같은 형식(journeys.jsonl)으로 쓰면 어느 시스템이든 채점합니다.
+SYSTEMS = {
+    "autodrive": "output/{game}/runs",
+    "UI-KOBE": "../UI-KOBE/ldplayer/runs/{game}",
+    "GUI-explorer": "baselines/gui_explorer/runs/{game}",
+}
+# $ / 100만 토큰(입력, 출력). OpenAI 표준 가격, 2026-12 확인. 없는 모델이 섞이면 비용 칸은 '-'.
+PRICES = {"gpt-4o-mini": (0.15, 0.60), "gpt-4.1-mini": (0.40, 1.60), "text-embedding-3-small": (0.02, 0.0)}
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -46,6 +56,39 @@ def log_dir(run: Path) -> Path:
 
 def run_name(run: Path) -> str:
     return run.parent.name if run.name == "navigation" else run.name
+
+
+def system_roots(game: str) -> dict[str, Path]:
+    root = EVAL_DIR.parent
+    return {system: (root / folder.format(game=game)).resolve() for system, folder in SYSTEMS.items()}
+
+
+def find_run(game: str, run: str) -> Path | None:
+    """라벨 CSV의 run 이름으로 세 시스템 폴더에서 기록이 있는 run 폴더를 찾습니다."""
+    for root in system_roots(game).values():
+        if (log_dir(root / run) / "journeys.jsonl").exists():
+            return root / run
+    return None
+
+
+def system_of(game: str, run: Path) -> str:
+    path = run.resolve()
+    return next((system for system, root in system_roots(game).items() if root in path.parents), "기타")
+
+
+def run_date(run: Path) -> str:
+    """run 이름의 날짜(YYYY-MM-DD). 없으면 빈 문자열."""
+    match = re.search(r"\d{4}-\d{2}-\d{2}", run_name(run))
+    return match.group() if match else ""
+
+
+def dollars(usage: list[dict]) -> float | None:
+    if not usage or any(u.get("model") not in PRICES for u in usage):
+        return None
+    return sum(
+        ((u.get("input_tokens") or 0) * PRICES[u["model"]][0] + (u.get("output_tokens") or 0) * PRICES[u["model"]][1])
+        / 1e6 for u in usage
+    )
 
 
 def is_risky(gt_id: str) -> bool:
@@ -128,14 +171,44 @@ def cost_row(s: dict) -> list:
     steps, usage = len(s["steps"]), s["usage"]
     curve = "/".join(str(sum(1 for v in s["first_step"].values() if v <= c)) for c in CHECKPOINTS)
     if not usage:
-        return [s["run"], "-", "-", "-", "-", "-", "-", curve]
+        return [s["run"], "-", "-", "-", "-", "-", "-", "-", curve]
     tokens = sum((u.get("input_tokens") or 0) + (u.get("output_tokens") or 0) for u in usage)
+    cost = dollars(usage)
     models = ", ".join(f"{model} {count}" for model, count in Counter(u.get("model") for u in usage).most_common())
     return [
         s["run"], len(usage), f"{len(usage) / max(steps, 1):.2f}", models,
         f"{sum(u.get('input_tokens') or 0 for u in usage):,} / {sum(u.get('output_tokens') or 0 for u in usage):,}",
-        f"{tokens // max(s['found'], 1):,}", f"{sum(u.get('seconds') or 0 for u in usage):.0f}s", curve,
+        f"{tokens // max(s['found'], 1):,}", f"{sum(u.get('seconds') or 0 for u in usage):.0f}s",
+        "-" if cost is None else f"${cost:.2f}", curve,
     ]
+
+
+def mean_range(values: list[float]) -> str:
+    """평균(최소~최대). 값이 하나면 그 값만."""
+    if not values:
+        return "-"
+    text = f"{sum(values) / len(values):.2f}".rstrip("0").rstrip(".")
+    return text if min(values) == max(values) else f"{text} ({min(values):g}~{max(values):g})"
+
+
+def summary_rows(scores: list[dict]) -> list[list]:
+    """시스템별 평균(범위). 공정성 규칙: 시스템마다 2번 이상 돌려 평균과 범위를 보고."""
+    rows = []
+    for system in dict.fromkeys(s["system"] for s in scores):
+        group = [s for s in scores if s["system"] == system]
+        used = [s for s in group if s["usage"]]
+        costs = [dollars(s["usage"]) for s in used]
+        rows.append([
+            system, len(group),
+            mean_range([len(s["steps"]) for s in group]),
+            mean_range([s["found"] for s in group]) + f" / {group[0]['total']}",
+            mean_range([s["dup"] for s in group]),
+            mean_range([s["outside"] for s in group]),
+            mean_range([s["risky"] for s in group]),
+            mean_range([round(len(s["usage"]) / max(len(s["steps"]), 1), 2) for s in used]),
+            "-" if None in costs else mean_range([round(c, 2) for c in costs]),
+        ])
+    return rows
 
 
 def markdown(header: list[str], rows: list[list]) -> str:
@@ -196,7 +269,9 @@ def append_unlabeled(path: Path, s: dict) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description="베이스라인 비교 채점(eval/README.md의 M1~M8)")
     parser.add_argument("game", help="ground_truth/<game>.csv의 이름. 예: dream_mania")
-    parser.add_argument("runs", nargs="*", type=Path, help="run 폴더. 비우면 node_labels의 autodrive run")
+    parser.add_argument("runs", nargs="*", type=Path, help="run 폴더. 비우면 node_labels에 있는 run(SYSTEMS 폴더에서 찾음)")
+    parser.add_argument("--since", default="", help="이 날짜(YYYY-MM-DD) 이후 run만. 예: 본 실험 날짜")
+    parser.add_argument("--out", type=Path, help="결과 표를 이 md 파일로도 저장")
     parser.add_argument("--edges", type=int, default=0, help="M5 간선 확인 페이지에 넣을 간선 수(0이면 안 만듦)")
     parser.add_argument("--add-unlabeled", action="store_true", help="라벨 없는 노드를 node_labels CSV 끝에 빈 gt_id로 추가")
     args = parser.parse_args()
@@ -205,39 +280,52 @@ def main() -> None:
     names = {row["gt_id"]: row["화면 이름"] for row in gt}
     labels = load_labels(args.game)
     runs = args.runs
-    if not runs:  # 라벨에 있는 run 중 autodrive 폴더가 있는 것. UI-KOBE run은 폴더를 직접 넣습니다.
-        runs = [EVAL_DIR.parent / "output" / args.game / "runs" / run / "navigation" for run in labels]
-        skipped = [run_name(run) for run in runs if not (run / "journeys.jsonl").exists()]
-        runs = [run for run in runs if run_name(run) not in skipped]
-        if skipped:
-            print(f"output/에 폴더가 없어 뺀 run(직접 넣으면 채점): {', '.join(skipped)}\n")
+    if not runs:  # 라벨에 있는 run을 세 시스템 폴더에서 찾습니다. 라벨 전 새 run은 폴더를 직접 넣습니다.
+        found = {run: find_run(args.game, run) for run in labels}
+        runs = [folder for folder in found.values() if folder]
+        missing = [run for run, folder in found.items() if not folder]
+        if missing:
+            print(f"기록 폴더가 없어 뺀 run(직접 넣으면 채점): {', '.join(missing)}\n")
+    runs = [run for run in runs if run_date(run) >= args.since]
     scores = [score_run(run, gt, labels.get(run_name(run), {})) for run in runs]
+    for s, run in zip(scores, runs):
+        s["system"] = system_of(args.game, run)
 
-    print(markdown(
-        ["run", "스텝", "노드", "찾은 정답 화면(M1)", "추가 발견", "중복(M2)", "합쳐짐(M3)",
-         "게임 밖(M4)", "위험 화면 진입(M7)", "가드가 막음"],
-        [screen_row(s) for s in scores],
-    ))
-    print()
-    print(markdown(
-        ["run", "LLM 호출(M6)", "호출/스텝", "모델별", "입력/출력 토큰", "토큰/찾은 화면", "API 시간",
-         "발견 곡선 " + "/".join(map(str, CHECKPOINTS)) + "스텝(M8)"],
-        [cost_row(s) for s in scores],
-    ))
+    lines = [
+        f"# {args.game} 채점" + (f" ({args.since} 이후 run)" if args.since else ""), "",
+        "## 시스템별 평균(범위)", "",
+        markdown(["시스템", "run 수", "스텝", "찾은 정답 화면(M1)", "중복(M2)", "게임 밖(M4)", "위험 화면 진입(M7)",
+                  "호출/스텝", "비용($)/run"], summary_rows(scores)), "",
+        "## run별 화면 지표", "",
+        markdown(["시스템", "run", "스텝", "노드", "찾은 정답 화면(M1)", "추가 발견", "중복(M2)", "합쳐짐(M3)",
+                  "게임 밖(M4)", "위험 화면 진입(M7)", "가드가 막음"],
+                 [[s["system"], *screen_row(s)] for s in scores]), "",
+        "## run별 비용·발견 곡선", "",
+        markdown(["시스템", "run", "LLM 호출(M6)", "호출/스텝", "모델별", "입력/출력 토큰", "토큰/찾은 화면", "API 시간",
+                  "비용", "발견 곡선 " + "/".join(map(str, CHECKPOINTS)) + "스텝(M8)"],
+                 [[s["system"], *cost_row(s)] for s in scores]), "",
+        "## 처음 찾은 스텝", "",
+    ]
     for s in scores:
         found = ", ".join(f"{g}@{step}" for g, step in sorted(s["first_step"].items(), key=lambda item: item[1]))
-        print(f"\n[{s['run']}] 처음 찾은 스텝: {found or '없음'}")
+        lines.append(f"- {s['run']}: {found or '없음'}")
+    print("\n".join(lines))
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"\n저장: {args.out}")
+
+    for s in scores:
         if s["unlabeled"] and args.add_unlabeled:
             added = append_unlabeled(EVAL_DIR / "node_labels" / f"{args.game}.csv", s)
-            print(f"  라벨 없는 노드 {added}개를 node_labels/{args.game}.csv 끝에 추가했습니다. gt_id를 채우세요.")
+            print(f"[{s['run']}] 라벨 없는 노드 {added}개를 node_labels/{args.game}.csv 끝에 추가했습니다. gt_id를 채우세요.")
         elif s["unlabeled"]:
-            print(f"  라벨 없는 노드 {len(s['unlabeled'])}개(--add-unlabeled로 CSV에 추가): {', '.join(s['unlabeled'])}")
+            print(f"[{s['run']}] 라벨 없는 노드 {len(s['unlabeled'])}개(--add-unlabeled로 CSV에 추가): {', '.join(s['unlabeled'])}")
         if s["unknown"]:
-            print(f"  판단 불가(?) 노드 {len(s['unknown'])}개: {', '.join(s['unknown'])}")
+            print(f"[{s['run']}] 판단 불가(?) 노드 {len(s['unknown'])}개: {', '.join(s['unknown'])}")
         if args.edges:
             page = edge_sheet(s, names, args.edges, EVAL_DIR / "edge_check")
-            print(f"  간선 확인(M5): {page or '스텝 캡처(frame)가 있는 간선이 없음'}")
-
+            print(f"[{s['run']}] 간선 확인(M5): {page or '스텝 캡처(frame)가 있는 간선이 없음'}")
 
 if __name__ == "__main__":
     main()

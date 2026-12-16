@@ -14,7 +14,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from score import append_unlabeled, cost_row, edge_sheet, load_labels, score_run
+from score import (append_unlabeled, cost_row, dollars, edge_sheet, find_run, load_labels, run_date, score_run,
+                   summary_rows, system_of)
 
 GT = [
     {"gt_id": "G01", "화면 이름": "홈", "상태": "관측됨"},
@@ -64,6 +65,7 @@ class ScoreTests(unittest.TestCase):
             row = cost_row(s)
             self.assertEqual(row[1:3], [3, "0.43"])  # 호출 3번 / 7스텝
             self.assertEqual(row[5], "1,650")  # 토큰 3,300 / 찾은 화면 2
+            self.assertEqual(row[7], "-")  # 가격표에 없는 모델 m이 섞이면 비용을 내지 않음
 
     def test_edge_sheet_lists_screen_changing_executed_actions_once(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -98,6 +100,43 @@ class ScoreTests(unittest.TestCase):
             self.assertEqual((len(s["steps"]), s["nodes"], s["unlabeled"]), (4, 2, []))
             self.assertEqual((s["risky"], s["outside"]), (1, 1))
             self.assertIsNone(edge_sheet(s, {}, 20, Path(directory) / "out"))
+
+    def test_runs_of_three_systems_are_found_by_label_name(self) -> None:
+        """라벨 CSV의 run 이름만으로 세 시스템 폴더에서 run을 찾고, 폴더 위치로 시스템을 정합니다."""
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            folders = {
+                "autodrive": base / "S" / "output" / "g" / "runs" / "run_2026-12-16_10-00-00" / "navigation",
+                "UI-KOBE": base / "UI-KOBE" / "ldplayer" / "runs" / "g" / "uikobe_2026-12-16_11-00-00",
+                "GUI-explorer": base / "S" / "baselines" / "gui_explorer" / "runs" / "g" / "explorer_2026-12-01_09-00-00",
+            }
+            for folder in folders.values():
+                folder.mkdir(parents=True)
+                (folder / "journeys.jsonl").write_text("", encoding="utf-8")
+            with patch("score.EVAL_DIR", base / "S" / "eval"):
+                for system, folder in folders.items():
+                    run = find_run("g", folder.parent.name if folder.name == "navigation" else folder.name)
+                    self.assertEqual(system_of("g", run), system)
+                self.assertIsNone(find_run("g", "run_없음"))
+                self.assertEqual(system_of("g", base / "elsewhere" / "run_x"), "기타")
+            self.assertEqual(run_date(folders["UI-KOBE"]), "2026-12-16")
+            self.assertEqual(run_date(folders["autodrive"]), "2026-12-16")  # navigation/이면 위 폴더 이름
+
+    def test_dollars_and_system_summary(self) -> None:
+        usage = [{"model": "gpt-4o-mini", "input_tokens": 1_000_000, "output_tokens": 0},
+                 {"model": "gpt-4.1-mini", "input_tokens": 0, "output_tokens": 1_000_000}]
+        self.assertAlmostEqual(dollars(usage), 0.15 + 1.60)
+        self.assertIsNone(dollars([]))
+
+        def fake(system: str, found: int, dup: int, calls: int) -> dict:
+            return {"system": system, "steps": [{}] * 10, "found": found, "total": 16, "dup": dup, "outside": 0,
+                    "risky": 1, "usage": [{"model": "gpt-4o-mini", "input_tokens": 100_000}] * calls}
+
+        rows = summary_rows([fake("autodrive", 4, 0, 20), fake("UI-KOBE", 2, 2, 54), fake("autodrive", 6, 0, 12)])
+        # 시스템, run 수, 스텝, M1, M2, M4, M7, 호출/스텝, 비용/run. 값이 다르면 평균(최소~최대)
+        self.assertEqual(rows[0], ["autodrive", 2, "10", "5 (4~6) / 16", "0", "0", "1", "1.6 (1.2~2)",
+                                   "0.24 (0.18~0.3)"])
+        self.assertEqual(rows[1][:5], ["UI-KOBE", 1, "10", "2 / 16", "2"])
 
     def test_unlabeled_nodes_are_appended_with_their_first_frame(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
