@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 import requests
@@ -24,7 +24,7 @@ import requests
 HERE = Path(__file__).resolve().parent
 SCGA = HERE.parents[1]
 GEX = Path(os.getenv("GUI_EXPLORER_DIR", SCGA.parent / "GUI-explorer"))
-sys.path[:0] = [str(SCGA / "candy_soda_agent"), str(HERE)]
+sys.path[:0] = [str(SCGA / "candy_soda_agent"), str(HERE.parent), str(HERE)]
 
 from adapter import (  # noqa: E402
     BudgetExhausted, ExplorerDevice, Recorder, ScreenIds, blocked_reason, explorer_hooks, grid_elements, grid_mark,
@@ -235,12 +235,14 @@ class ExplorationTest(unittest.TestCase):
         cls.em, cls.gx = load_gui_explorer(GEX.resolve())
         os.environ.update({"OPENAI_API_MODEL": "gpt-4o", "TURN_ON_DEMO_MODE": "False", "LOW_RESOLUTION": "False"})
 
-    def explore(self, actions, *, budget=20, dry_run=False, depth=2):
+    def explore(self, actions, *, budget=20, dry_run=False, depth=2, tap_error=None):
         tmp = Path(tempfile.mkdtemp())
         ld = FakeLd()
+        if tap_error:
+            ld.tap = Mock(side_effect=tap_error)
         recorder = Recorder(tmp / "run_2026-12-15", budget, GAME, 0.10)
         device = ExplorerDevice(ld, FakeAdb(ld), recorder, package=GAME, grid=(2, 4), dry_run=dry_run, launch_wait=0)
-        llm = FakeLlm(actions)
+        llm = self.llm = FakeLlm(actions)
         stop = "finished"
         with patch.object(requests, "post", llm), patch.object(self.em, "APK", FakeApk), \
                 patch.object(self.em.time, "sleep", lambda s: None):
@@ -253,7 +255,6 @@ class ExplorationTest(unittest.TestCase):
                 stop = "budget"
         steps = read_jsonl(recorder.run_dir / "journeys.jsonl")
         usage = read_jsonl(recorder.run_dir / "llm_usage.jsonl")
-        self.llm = llm
         return ld, recorder, steps, usage, stop
 
     def test_reasoning_setting_matches_autodrive(self):
@@ -347,6 +348,17 @@ class ExplorationTest(unittest.TestCase):
         done = {s["selected_button"].split(" ")[0] for s in steps if s["executed"]}
         self.assertLessEqual({"click", "double_tap", "long_press", "input_text", "keyboard_enter", "scroll", "swipe",
                               "navigate_back", "navigate_home"}, done)
+
+    def test_blocked_window_stops_but_a_failed_action_does_not(self):
+        os.environ.setdefault("RUN_ID", "gui_explorer_test")  # config가 autodrive의 current_run.txt를 만들지 않게
+        from ld_device import WindowBlocked
+
+        actions = [("Tap the 'Shop' icon.", {"action_type": "click", "index": 1})] * 2
+        with self.assertRaises(WindowBlocked):
+            self.explore(actions, depth=1, tap_error=WindowBlocked("다른 창"))
+        self.assertEqual(len(self.llm.action_prompts), 1)  # 모델을 더 부르지 않음
+        self.explore(actions, depth=1, tap_error=RuntimeError("잘못된 행동"))
+        self.assertGreater(len(self.llm.action_prompts), 1)  # 원본대로 다시 시도
 
     def test_input_text_taps_the_field_then_types(self):
         # 원본은 input_text 때 칸을 먼저 누르려고 execute_adb_action을 키워드 인수로 다시 부릅니다(12-17 드림: 89번 실패).

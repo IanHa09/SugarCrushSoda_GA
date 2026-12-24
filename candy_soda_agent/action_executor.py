@@ -24,8 +24,28 @@ from config import (
 from coordinate_mapper import cell_center
 
 
+class GameWindowError(RuntimeError):
+    """게임 창이 앞에 없거나 다른 창에 가려 캡처하거나 누를 수 없습니다."""
+
+
 def _application_matches(expected: str, actual: str) -> bool:
     return bool(expected and expected.casefold() in actual.casefold())
+
+
+def _windows_title(point: tuple[int, int] | None = None) -> str:
+    """Windows에서 맨 앞 창, 또는 화면의 point에 보이는 최상위 창의 제목. 창이나 제목이 없으면 빈 문자열."""
+
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    if point is None:
+        window = user32.GetForegroundWindow()
+    else:
+        window = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(*point)), 2)  # 2 = GA_ROOT
+    title = ctypes.create_unicode_buffer(256)
+    user32.GetWindowTextW(window, title, 256)
+    return title.value
 
 
 def active_application_name() -> str:
@@ -42,12 +62,10 @@ def active_application_name() -> str:
                 "macOS 활성 앱 확인에는 pyobjc-framework-Cocoa가 필요합니다."
             ) from error
 
-    import pyautogui
-
-    get_title = getattr(pyautogui, "getActiveWindowTitle", None)
-    if get_title is None:
+    if sys.platform != "win32":
         raise RuntimeError("현재 운영체제에서 활성 창 제목 확인을 지원하지 않습니다.")
-    return get_title() or ""
+    # pygetwindow는 맨 앞 창이 창 목록에 없으면(작업 표시줄 팝업 등) NameError를 내서 직접 읽습니다(12-24 실측).
+    return _windows_title()
 
 
 def _wait_until_active(
@@ -110,14 +128,29 @@ def _activate_windows(expected: str) -> None:
             window.restore()
         window.activate()
     except Exception:
-        # Windows가 SetForegroundWindow를 거부하면 최소화 후 복원으로 우회합니다.
-        try:
-            window.minimize()
-            window.restore()
-        except Exception as error:
-            raise RuntimeError(
-                f"창 전면 전환에 실패했습니다: expected={expected!r}"
-            ) from error
+        # Windows가 거부하면 지금 앞에 있는 창의 입력에 잠깐 붙어 다시 올립니다. 최소화했다 복원하면
+        # 최대화가 풀려 캡처 영역에 바탕화면이 들어왔습니다(12-24 실측).
+        _force_foreground(window._hWnd)
+
+
+def _force_foreground(window: int) -> None:
+    """창 크기와 위치는 그대로 두고 앞으로 올립니다. 됐는지는 부르는 쪽이 확인합니다."""
+
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, wintypes.LPVOID]
+    user32.BringWindowToTop.argtypes = user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    ours = ctypes.WinDLL("kernel32").GetCurrentThreadId()
+    front = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+    user32.AttachThreadInput(ours, front, True)
+    try:
+        user32.BringWindowToTop(window)
+        user32.SetForegroundWindow(window)
+    finally:
+        user32.AttachThreadInput(ours, front, False)
 
 
 def activate_application(expected: str) -> None:
@@ -290,13 +323,37 @@ def _ensure_game_window_active(expected_window_title: str) -> None:
     active_title = active_application_name()
     if not _application_matches(expected_window_title, active_title):
         print(f"[FOCUS] {expected_window_title} 앱을 전면으로 전환합니다.")
-        activate_application(expected_window_title)
+        try:
+            activate_application(expected_window_title)
+        except RuntimeError as error:
+            raise GameWindowError(str(error)) from error
         active_title = active_application_name()
     if not _application_matches(expected_window_title, active_title):
-        raise RuntimeError(
+        raise GameWindowError(
             "활성 창이 게임 창과 일치하지 않습니다: "
             f"expected={expected_window_title!r}, actual={active_title!r}"
         )
+
+
+def ensure_game_window_at(x: int, y: int, expected_window_title: str = GAME_WINDOW_TITLE) -> None:
+    """화면의 (x, y)에 실제로 보이는 최상위 창이 게임 창이 아니면 예외를 냅니다(Windows만).
+
+    활성 창 제목이 맞아도 창이 옮겨졌거나 가려졌으면 그 자리의 다른 창을 누릅니다(12-24 실측)."""
+
+    if sys.platform != "win32":
+        return
+    title = _windows_title((x, y))
+    if not _application_matches(expected_window_title, title):
+        raise GameWindowError(f"({x}, {y})에 게임이 아닌 창이 있습니다: {title!r}")
+
+
+def ensure_game_fills(region: dict[str, int]) -> None:
+    """화면의 region 전체(40픽셀 간격)에 게임 창만 보이지 않으면 예외를 냅니다(Windows만)."""
+
+    right, bottom = region["left"] + region["width"] - 1, region["top"] + region["height"] - 1
+    for x in [*range(region["left"], right, 40), right]:
+        for y in [*range(region["top"], bottom, 40), bottom]:
+            ensure_game_window_at(x, y)
 
 
 def bring_game_to_front(expected_window_title: str = GAME_WINDOW_TITLE) -> bool:
@@ -419,6 +476,16 @@ def check_game_package(
     return False, f"패키지 {package!r}를 찾지 못했습니다{hint}"
 
 
+def launch_component(shell: Callable[..., str], package: str) -> str:
+    """am start에 줄 게임의 시작 액티비티. LDPlayer에는 monkey가 없어 이걸로 켭니다. shell(*args)는 adb shell 출력."""
+
+    found = shell("cmd", "package", "resolve-activity", "--brief", package)
+    component = next((word for word in reversed(found.split()) if "/" in word), None)
+    if component is None:
+        raise RuntimeError(f"{package}의 시작 액티비티를 찾지 못했습니다({found})")
+    return component
+
+
 def restart_game(
     *,
     package: str,
@@ -444,20 +511,20 @@ def restart_game(
         print(f"[DRY RUN] restart {package}")
         return False
 
-    steps = (
-        ("shell", "am", "force-stop", package),
-        ("shell", "monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1"),
-    )
-    for index, args in enumerate(steps):
+    def adb(*args: str) -> str:
         try:
-            result = _run_adb(_adb_command(adb_path, adb_serial, *args))
+            result = _run_adb(_adb_command(adb_path, adb_serial, "shell", *args))
         except (OSError, subprocess.TimeoutExpired) as error:
-            raise RuntimeError(f"게임 재시작 실패({args[1]}): {error}") from error
-        output = f"{result.stdout or ''}{result.stderr or ''}"
-        if result.returncode != 0 or "aborted" in output.casefold():
-            raise RuntimeError(f"게임 재시작 실패({args[1]}): {output.strip()}")
-        if index == 0:
-            sleep(1.0)
+            raise RuntimeError(f"게임 재시작 실패({args[0]}): {error}") from error
+        output = f"{result.stdout or ''}{result.stderr or ''}".strip()
+        if result.returncode != 0 or "error" in output.casefold():
+            raise RuntimeError(f"게임 재시작 실패({args[0]}): {output}")
+        return output
+
+    component = launch_component(adb, package)
+    adb("am", "force-stop", package)
+    sleep(1.0)
+    adb("am", "start", "-n", component)
     sleep(wait)
     return True
 
@@ -571,5 +638,6 @@ def execute_button_tap(
     pyautogui.FAILSAFE = True
     pyautogui.PAUSE = ACTION_PAUSE
     pyautogui.moveTo(x, y, duration=0.2)
+    ensure_game_window_at(x, y, expected_window_title)
     pyautogui.click()
     return True

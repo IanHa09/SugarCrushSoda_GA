@@ -226,15 +226,16 @@ class KobeController:
 
 class AdbShim:
     """ui_kobe.kobe의 subprocess 자리에 넣습니다. 'adb ...'를 LDPlayer adb·ADB_SERIAL 명령으로 바꾸고,
-    게임 다시 실행(monkey)은 한 스텝으로 기록합니다."""
+    게임 다시 실행(monkey)은 한 스텝으로 기록하고 launch(package)로 켭니다(LDPlayer에는 monkey가 없음)."""
 
     DEVNULL = subprocess.DEVNULL
     PIPE = subprocess.PIPE
 
-    def __init__(self, adb_command, recorder: Recorder, *, dry_run: bool, run=subprocess.run):
+    def __init__(self, adb_command, recorder: Recorder, *, dry_run: bool, launch, run=subprocess.run):
         self.adb_command = adb_command  # (*args) -> 실행할 명령 목록
         self.recorder = recorder
         self.dry_run = dry_run
+        self.launch = launch
         self.run_command = run
 
     def run(self, command, **kwargs):
@@ -248,8 +249,9 @@ class AdbShim:
             args = args[2:]
         if "monkey" in args:
             self.recorder.log_step({"action": "relaunch"}, executed=not self.dry_run, strategy="relaunch")
-            if self.dry_run:
-                return subprocess.CompletedProcess(command, 0, "", "")
+            if not self.dry_run:
+                self.launch(args[args.index("-p") + 1])
+            return subprocess.CompletedProcess(command, 0, "", "")
         return self.run_command(self.adb_command(*args), **kwargs)
 
 

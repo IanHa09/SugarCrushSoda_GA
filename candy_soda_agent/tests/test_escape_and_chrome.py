@@ -364,26 +364,31 @@ class RestartTests(unittest.TestCase):
         sleeps = []
         with patch(
             "action_executor.subprocess.run",
-            side_effect=[_completed(), _completed(stdout="Events injected: 1")],
+            side_effect=[
+                _completed(stdout="priority=0 isDefault=false\ncom.king.candycrushsodasaga/.StritzActivity\n"),
+                _completed(), _completed(stdout="Starting: Intent { ... }"),
+            ],
         ) as run_mock:
             ok = restart_game(
                 package="com.king.candycrushsodasaga", wait=5, adb_path=self.adb,
                 adb_serial="", dry_run=False, allow_taps=True, sleep=sleeps.append,
             )
         self.assertTrue(ok)
-        first, second = (call.args[0] for call in run_mock.call_args_list)
+        _, first, second = (call.args[0] for call in run_mock.call_args_list)
         self.assertEqual(first[-3:], ["am", "force-stop", "com.king.candycrushsodasaga"])
-        self.assertIn("monkey", second)
+        self.assertEqual(second[-4:], ["am", "start", "-n", "com.king.candycrushsodasaga/.StritzActivity"])
         self.assertEqual(sleeps, [1.0, 5])
 
     def test_restart_failure_raises(self) -> None:
-        with patch(
-            "action_executor.subprocess.run",
-            side_effect=[_completed(), _completed(stdout="** No activities found to run, monkey aborted.")],
+        found = _completed(stdout="x/.Main")
+        for results in (
+            [_completed(stdout="No activity found")],
+            [found, _completed(), _completed(stderr="Error: Activity class {x/.Main} does not exist.")],
         ):
-            with self.assertRaises(RuntimeError):
-                restart_game(package="x", wait=0, adb_path=self.adb, adb_serial="",
-                             dry_run=False, allow_taps=True, sleep=lambda s: None)
+            with self.subTest(results=results), patch("action_executor.subprocess.run", side_effect=results):
+                with self.assertRaises(RuntimeError):
+                    restart_game(package="x", wait=0, adb_path=self.adb, adb_serial="",
+                                 dry_run=False, allow_taps=True, sleep=lambda s: None)
 
     def test_package_check_lists_similar_packages(self) -> None:
         with patch(

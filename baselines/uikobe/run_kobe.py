@@ -153,7 +153,7 @@ def main(argv=None) -> int:
         )
         for role in ROLES:
             getattr(kobe, f"{role}_client").max_retries = OPENAI_MAX_RETRIES
-        shim = AdbShim(device.adb_command, recorder, dry_run=not taps)
+        shim = AdbShim(device.adb_command, recorder, dry_run=not taps, launch=device.launch)
         try:
             # 추론 설정도 autodrive와 같게 보냅니다. paper는 원본 요청 그대로 둡니다.
             chat_args = reasoning_args if args.models == "autodrive" else lambda model: {}

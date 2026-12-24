@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
 
+from action_executor import ensure_game_fills
 from capture import capture_bgr, make_absolute_region
 from config import BOARD_OFFSET, CAPTURE_MODE, MONITOR_INDEX, WINDOW_OFFSET
+
+COVERED_WAIT = 10  # 다른 창이 게임을 가렸을 때 사라지기를 기다리는 시간(초)
 
 
 CaptureMode = Literal["board", "window", "monitor"]
@@ -71,14 +75,33 @@ def validate_capture_settings(
             raise ValueError(f"{name}이 선택한 모니터의 아래쪽 경계를 벗어납니다.")
 
 
+def _capture_game(sct, region: dict[str, int]) -> np.ndarray:
+    """찍기 직전과 직후에 모두 게임 창만 보인 캡처를 돌려줍니다. 작업 표시줄 팝업처럼 잠깐 가리는 창은 기다립니다."""
+
+    deadline = time.monotonic() + COVERED_WAIT
+    while True:
+        try:
+            ensure_game_fills(region)
+            image = capture_bgr(sct, region)
+            ensure_game_fills(region)
+            return image
+        except RuntimeError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.5)
+
+
 def capture_bundle(
     sct,
     mode: CaptureMode,
     monitor_index: int,
     board_offset: dict[str, int],
     window_offset: dict[str, int],
+    *,
+    require_game: bool = False,
 ) -> CaptureBundle:
     # 설정된 모드에 맞춰 전체 화면과 보드 영역을 캡처합니다.
+    # require_game이면 게임 창만 보일 때 찍습니다. 가려져 있으면 COVERED_WAIT초까지 기다리고, 그래도면 RuntimeError를 냅니다.
     validate_capture_settings(
         sct,
         mode,
@@ -104,12 +127,12 @@ def capture_bundle(
     else:
         full_region = monitor_region
 
-    full_image = capture_bgr(sct, full_region)
+    full_image = _capture_game(sct, full_region) if require_game else capture_bgr(sct, full_region)
     board_image = capture_bgr(sct, board_region)
     return CaptureBundle(full_image, board_image, full_region, board_region)
 
 
-def capture_configured(sct) -> CaptureBundle:
+def capture_configured(sct, *, require_game: bool = False) -> CaptureBundle:
     """config.py에 설정된 모드와 좌표로 현재 화면을 캡처합니다."""
 
     return capture_bundle(
@@ -118,4 +141,5 @@ def capture_configured(sct) -> CaptureBundle:
         MONITOR_INDEX,
         BOARD_OFFSET,
         WINDOW_OFFSET,
+        require_game=require_game,
     )

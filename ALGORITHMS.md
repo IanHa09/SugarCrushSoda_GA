@@ -108,7 +108,7 @@
 | 막힘 재분석 (병합) | `run_resurvey`, `_stuck_hint`, `_merge_candidates` | 눌러 본·화면에 없는 버튼 목록과 "탭바가 또렷하면 팝업 아님" 지시를 프롬프트에 붙여 다시 분석하고, 새 행동 키만 앞에 붙여(후보 상한 10개에 안 잘리게) `save_decision(overwrite=True)`. 다음 스텝에 원장이 새 키를 프론티어로 등록 |
 | 플레이 흐름 (상태 플래그) | `_Journey.play_flow`, `_play_flow_finished` | 플레이 화면(`policy=leave`)에 들어가면 켜지고, 루트·홈 타입 화면·흐름 전부터 알던 화면(집합)에 오면 꺼짐. 켜진 동안은 프론티어 대신 나가기 버튼 → 탈출 사다리만 실행. 흐름 중 처음 본 화면은 `play_flow` 표시로 프론티어와 경로 계획에서 뺌. `PLAY_EXIT_MAX_STEPS`를 넘기면 재시작, 그것도 못 하면 `play_stuck`으로 멈춤 |
 | 플레이 진입 차단 | `_split_play_entries`, `ledger.close_play_entry` | 안전 후보를 (탐색할 것, 플레이 진입)으로 나눠, 진입 버튼은 원장에 `play_entry`로 닫고 누르지 않음. `external_labels`(게임 밖·고객센터·광고·뽑기)는 `external`로 같은 방식 |
-| adb 명령 | `action_executor.execute_back_key`, `restart_game` | 좌표 없이 에뮬레이터에 직접 명령을 보냄: 뒤로 `input keyevent 4`, 재시작 `am force-stop` → `monkey -p <패키지> 1`. `subprocess`에 제한 시간을 걸고 반환 코드·출력으로 실패를 판정 |
+| adb 명령 | `action_executor.execute_back_key`, `restart_game` | 좌표 없이 에뮬레이터에 직접 명령을 보냄: 뒤로 `input keyevent 4`, 재시작 `am force-stop` → `am start -n <시작 액티비티>`. `subprocess`에 제한 시간을 걸고 반환 코드·출력으로 실패를 판정 |
 | 사전 점검 (fail-fast) | `check_adb`, `check_game_package` | 탐색 시작 전 `adb get-state`와 `pm list packages`로 연결·설치를 확인. adb가 안 되면 API를 쓰기 전에 멈추고, 패키지만 없으면 재시작 단계만 끔 |
 | 3단 폴백 선택 | `back_method` | `ADB_PATH`가 있으면 adb, 없고 `BACK_KEY`가 있으면 키보드, 둘 다 없으면 끔 |
 

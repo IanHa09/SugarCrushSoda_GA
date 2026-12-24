@@ -36,6 +36,14 @@ FAILED_STOPS = {"error", "cancelled", "blocked", "apk_error"}
 MAX_FAILURES_IN_A_ROW = 2  # 잔액 부족·창 문제처럼 계속 실패할 상황이면 멈춥니다
 BOOT_TIMEOUT = 180  # LDPlayer가 켜질 때까지(초)
 GAME_LOAD_WAIT = 40  # 게임이 홈 화면까지 뜰 때까지(초)
+# 캡처 영역(config.py의 WINDOW_OFFSET)을 맞춘 창 상태: 서브 모니터에서 '최대화'(왼쪽, 위, 너비, 높이).
+# F11 전체화면은 제목 줄이 없어 캡처가 어긋나므로 받지 않습니다.
+GAME_WINDOW_PLACE = (2553, -494, 1095, 1887)
+# 켜면 '화면을 터치해주세요!'에서 멈추는 게임: 홈으로 보내려고 한 번 누를 곳(에뮬레이터 화면 900x1600 좌표).
+START_TAP = {"anipang_2": (450, 1303)}
+START_TAP_WAIT = 15  # 누른 뒤 홈이 뜰 때까지(초)
+MAXIMIZE_TRIES = 3  # 창이 어긋나 있으면 먼저 이만큼 직접 최대화해 봅니다
+STEADY_CHECKS = 5  # 창이 이만큼 이어서(약 1초 간격) 맞아야 시작합니다
 
 
 @dataclass(frozen=True)
@@ -122,30 +130,124 @@ def game_window():
     return next(iter(pygetwindow.getWindowsWithTitle(os.environ["GAME_WINDOW_TITLE"])), None)
 
 
+def front_process() -> str:
+    """맨 앞 창의 프로세스 이름. 예: SearchHost.exe(윈도우 검색)."""
+    import ctypes
+
+    user32, pid = ctypes.WinDLL("user32"), ctypes.c_ulong()
+    user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
+    return _run("tasklist", "/FI", f"PID eq {pid.value}", "/FO", "CSV", "/NH").split('"')[1]
+
+
+def check_screen() -> int:
+    """에이전트가 캡처·클릭하는 영역에 LDPlayer 창만 보이고, 에이전트가 쓰는 함수로 맨 앞에 올릴 수 있으면 0, 아니면 1."""
+    import mss
+
+    from action_executor import bring_game_to_front, ensure_game_fills
+    from capture import make_absolute_region
+    from config import MONITOR_INDEX, WINDOW_OFFSET
+
+    with mss.MSS() as sct:
+        region = make_absolute_region(sct, MONITOR_INDEX, WINDOW_OFFSET)
+    try:
+        ensure_game_fills(region)
+    except RuntimeError as error:
+        print(f"[BATCH] {error}")
+        return 1
+    try:
+        bring_game_to_front()
+    except RuntimeError as error:
+        print(f"[BATCH] LDPlayer가 맨 앞으로 나오지 못합니다. 막는 창을 닫으세요({front_process()}): {error}")
+        return 1
+    return 0
+
+
+def window_place() -> tuple | None:
+    window = game_window()
+    return window and (window.left, window.top, window.width, window.height)
+
+
+def maximize_window() -> None:
+    """LDPlayer 창을 서브 모니터로 옮겨 최대화합니다. 안 되면 wait_for_window가 사람을 기다립니다."""
+    try:
+        window = game_window()
+        window.restore()
+        window.moveTo(GAME_WINDOW_PLACE[0] + 100, GAME_WINDOW_PLACE[1] + 100)
+        window.maximize()
+    except Exception as error:  # noqa: BLE001 - 실패해도 사람이 맞추면 됩니다
+        print(f"[BATCH] 자동 최대화 실패: {error}")
+    time.sleep(2)
+
+
+def park_mouse() -> None:
+    """마우스를 게임 가운데로 옮깁니다(누르지 않음). 작업 표시줄에 있으면 설명 팝업이 게임을 가립니다."""
+    import ctypes
+
+    left, top, width, height = GAME_WINDOW_PLACE
+    ctypes.WinDLL("user32").SetCursorPos(left + width // 2, top + height // 2)
+
+
+def screen_problem() -> str:
+    """창이 캡처 위치에 최대화돼 있고 그 영역에 게임만 보이면 "", 아니면 이유. 영역은 에이전트와 같은 좌표계로 재려고 따로 실행합니다."""
+    place = window_place()
+    if place != GAME_WINDOW_PLACE:
+        return (
+            "[BATCH] LDPlayer 창을 서브 모니터로 옮기고 최대화 버튼을 누르세요(F11 아님). "
+            f"지금 위치: {place}, 필요한 위치: {GAME_WINDOW_PLACE}"
+        )
+    env = {**os.environ, "RUN_ID": "check_screen", "PYTHONUTF8": "1"}  # RUN_ID: config가 current_run.txt를 새로 만들지 않게
+    result = subprocess.run(
+        [sys.executable, __file__, "--check-screen"], env=env, capture_output=True, text=True, encoding="utf-8", timeout=60,
+    )
+    return "" if result.returncode == 0 else (result.stdout + result.stderr).strip() or "[BATCH] 화면 확인 실패"
+
+
+def wait_for_window() -> None:
+    """창을 최대화해 보고, 그래도 맞지 않으면 사람이 맞출 때까지 기다립니다. 제한 시간은 없습니다."""
+    import winsound
+
+    for _ in range(MAXIMIZE_TRIES):
+        if window_place() == GAME_WINDOW_PLACE:
+            break
+        maximize_window()
+    steady, last = 0, ""
+    while steady < STEADY_CHECKS:
+        problem = screen_problem()
+        steady = 0 if problem else steady + 1
+        if problem and not last:
+            print("[BATCH] 창 기다림: 아래 문제가 풀리면 자동으로 시작합니다.")
+            winsound.Beep(880, 700)
+        if problem and problem != last:
+            print(problem, flush=True)
+        last = problem or last
+        time.sleep(1)
+    print("[BATCH] 창 확인됨", flush=True)
+
+
 def restore_ldplayer(backup: Path) -> None:
-    """LDPlayer를 끄고 백업으로 덮어쓴 뒤 다시 켭니다. 캡처 영역이 맞도록 창을 원래 자리에 둡니다."""
-    before = game_window()
-    if before is None:
-        raise SystemExit("[BATCH] LDPlayer 창을 찾지 못했습니다. 창을 캡처 위치에 띄운 뒤 시작하세요.")
-    place = before.left, before.top, before.width, before.height
+    """LDPlayer를 끄고 백업으로 덮어쓴 뒤 다시 켭니다."""
     ldconsole("quit")
     wait_until(lambda: ldconsole("isrunning") != "running", "LDPlayer가 꺼지지 않습니다.")
     ldconsole("restore", "--file", str(backup))
     ldconsole("launch")
     wait_until(lambda: adb("shell", "getprop", "sys.boot_completed") == "1", "LDPlayer가 켜지지 않습니다.")
     wait_until(game_window, "LDPlayer 창이 보이지 않습니다.")
-    window = game_window()
-    window.resizeTo(*place[2:])
-    window.moveTo(*place[:2])
 
 
 def prepare(game: GameEntry, backup: Path | None) -> None:
-    """run을 시작할 상태로: (백업 복원) → 게임을 껐다 켬 → 홈 화면이 뜰 때까지 대기."""
+    """run을 시작할 상태로: (백업 복원 → 창 기다림) → 게임을 껐다 켬 → 홈 화면이 뜰 때까지 대기 → (창 다시 확인)."""
     if backup:
         restore_ldplayer(backup)
+        wait_for_window()
     adb("shell", "am", "force-stop", game.package)
     ldconsole("runapp", "--packagename", game.package)
     time.sleep(GAME_LOAD_WAIT)
+    if game.slug in START_TAP:
+        adb("shell", "input", "tap", *map(str, START_TAP[game.slug]))
+        time.sleep(START_TAP_WAIT)
+    if backup:
+        park_mouse()  # 떠 있던 팝업은 wait_for_window가 확인하는 약 5초 동안 사라집니다
+        wait_for_window()
 
 
 # -- 실행 ----------------------------------------------------------------------
@@ -161,6 +263,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--backup", type=Path, help="run마다 복원할 LDPlayer 백업(.ldbk). 비우면 게임만 다시 켬")
     parser.add_argument("--pause", action="store_true", help="run마다 화면을 확인하고 Enter를 누르면 시작")
     parser.add_argument("--dry-run", action="store_true", help="실행하지 않고 남은 run만 보여 줌")
+    parser.add_argument("--check-screen", action="store_true", help="게임 자리에 LDPlayer 창만 보이는지 확인하고 끝냄")
     args = parser.parse_args(argv)
     if args.backup and not args.backup.is_file():
         parser.error(f"백업 파일이 없습니다: {args.backup}")
@@ -170,6 +273,8 @@ def parse_args(argv=None) -> argparse.Namespace:
 def main(argv=None) -> int:
     load_dotenv(AGENT_DIR / ".env")
     args = parse_args(argv)
+    if args.check_screen:
+        return check_screen()
     games = [game for game in load_games().values() if game.title in args.games]
     experiments = [e for e in EXPERIMENTS if e.name.startswith(tuple(args.only))]
 

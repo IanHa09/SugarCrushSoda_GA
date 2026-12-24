@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -63,6 +65,91 @@ class RunBatchTests(unittest.TestCase):
         ):
             self.assertEqual(batch.main(["--only", "M1", "M4"]), 1)
         self.assertEqual((prepare.call_count, run.call_count), (2, 2))
+
+    def test_waits_until_the_window_is_right_for_a_while(self) -> None:
+        with (
+            patch.object(batch, "screen_problem", side_effect=["x", "", "", "y", *[""] * batch.STEADY_CHECKS]) as problem,
+            patch.object(batch, "window_place", return_value=None),
+            patch.object(batch, "maximize_window") as maximize,
+            patch.object(batch.time, "sleep"),
+            patch("winsound.Beep") as beep,
+        ):
+            batch.wait_for_window()
+        self.assertEqual(maximize.call_count, batch.MAXIMIZE_TRIES)
+        self.assertEqual(problem.call_count, 4 + batch.STEADY_CHECKS)
+        beep.assert_called_once()
+
+    def test_screen_needs_the_maximized_place_and_only_the_game_in_view(self) -> None:
+        window = Mock()
+        window.left, window.top, window.width, window.height = batch.GAME_WINDOW_PLACE
+        with patch.object(batch, "game_window", return_value=window), patch.object(batch.subprocess, "run") as run:
+            run.return_value = Mock(returncode=0, stdout="", stderr="")
+            self.assertEqual(batch.screen_problem(), "")
+            run.return_value = Mock(returncode=1, stdout="다른 창", stderr="")
+            self.assertEqual(batch.screen_problem(), "다른 창")
+            run.reset_mock()
+            window.height = 1920  # F11 전체화면
+            self.assertIn("1920", batch.screen_problem())
+            run.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows 전용")
+    def test_a_window_that_keeps_the_front_is_a_problem(self) -> None:
+        """윈도우 검색 창처럼 자리를 내주지 않는 창이 있으면 시작하지 않고, 그 창을 알려 줍니다."""
+        blocked = RuntimeError("actual='검색'")
+        for error, code in ((None, 0), (blocked, 1)):
+            output = io.StringIO()
+            with (
+                self.subTest(code=code),
+                patch("mss.MSS"),
+                patch("capture.make_absolute_region"),
+                patch("action_executor.ensure_game_fills"),
+                patch("action_executor.bring_game_to_front", side_effect=error),
+                patch.object(batch, "front_process", return_value="SearchHost.exe"),
+                redirect_stdout(output),
+            ):
+                self.assertEqual(batch.check_screen(), code)
+        self.assertIn("SearchHost.exe", output.getvalue())
+        self.assertIn("검색", output.getvalue())
+
+    def test_every_run_restores_then_waits_before_and_after_the_game_loads(self) -> None:
+        """실패한 run 다음에도 복원과 창 확인을 처음부터 다시 합니다."""
+        steps = Mock()
+        with (
+            patch.object(batch, "finished_runs", return_value=[]),
+            patch.object(batch, "connection"),
+            patch.object(batch, "restore_ldplayer", steps.restore),
+            patch.object(batch, "wait_for_window", steps.wait),
+            patch.object(batch, "park_mouse", steps.park),
+            patch.object(batch, "adb"),
+            patch.object(batch, "ldconsole", steps.game),
+            patch.object(batch.time, "sleep"),
+            patch.object(batch.subprocess, "run", steps.agent),
+        ):
+            self.assertEqual(batch.main(["--only", "M4-terra", "--backup", __file__]), 1)
+        order = [c[0] for c in steps.mock_calls]
+        self.assertEqual(order, ["restore", "wait", "game", "park", "wait", "agent"] * 2)
+
+    def test_only_anipang_gets_one_tap_on_its_start_screen(self) -> None:
+        for game in batch.load_games().values():
+            with (
+                self.subTest(game=game.title),
+                patch.object(batch, "adb") as adb,
+                patch.object(batch, "ldconsole"),
+                patch.object(batch.time, "sleep"),
+            ):
+                batch.prepare(game, None)
+            taps = [c.args for c in adb.mock_calls if "tap" in c.args]
+            self.assertEqual(taps, [("shell", "input", "tap", "450", "1303")] if game == GAME else [])
+
+    def test_without_backup_the_window_is_not_checked(self) -> None:
+        with (
+            patch.object(batch, "adb"),
+            patch.object(batch, "ldconsole"),
+            patch.object(batch.time, "sleep"),
+            patch.object(batch, "wait_for_window") as wait,
+        ):
+            batch.prepare(GAME, None)
+        wait.assert_not_called()
 
 
 if __name__ == "__main__":

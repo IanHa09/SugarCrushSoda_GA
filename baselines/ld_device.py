@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import time
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import action_executor as executor
@@ -21,6 +22,20 @@ from tap_effect import wait_for_settle
 # dumpsys window의 포커스 줄: mCurrentFocus=Window{1a2b u0 com.king.x/com.king.x.MainActivity}
 # (game_select.py와 같은 줄을 읽되, 액티비티 이름까지 가져옵니다.)
 _FOCUS = re.compile(r"(?:mCurrentFocus|mFocusedApp)=.*?([A-Za-z]\w*(?:\.\w+)+)/([\w.$]+)")
+
+
+class WindowBlocked(BaseException):
+    """다른 창이 게임을 가려 캡처하거나 누를 수 없습니다. run을 error로 끝냅니다(autodrive와 같음).
+
+    두 베이스라인은 Exception을 잡아 모델의 잘못된 행동으로 보고 계속하므로 BaseException입니다."""
+
+
+@contextmanager
+def _window_blocked():
+    try:
+        yield
+    except executor.GameWindowError as error:
+        raise WindowBlocked(str(error)) from error
 
 
 class LdDevice:
@@ -36,12 +51,13 @@ class LdDevice:
     def _adb(self, *args: str) -> str:
         return executor._run_adb(self.adb_command(*args)).stdout or ""
 
+    @_window_blocked()
     def grab(self):
         if self.allow_taps:
             # autodrive와 같은 함수: 다른 창이 앞에 있으면 게임 창을 올리고 0.5초 기다린 뒤 찍습니다(실패해도 계속).
             # 기다리지 않으면 창이 복원되는 도중을 찍습니다(12-02 시험 run 4번째 캡처).
             _bring_game_to_front()
-        bundle = capture_configured(self.sct)
+        bundle = capture_configured(self.sct, require_game=self.allow_taps)
         self.region = bundle.full_region
         return bundle.full_image
 
@@ -54,28 +70,41 @@ class LdDevice:
         region = self.region
         return region["left"] + round(x * region["width"]), region["top"] + round(y * region["height"])
 
+    @_window_blocked()
     def tap(self, x: float, y: float) -> None:
         button = SimpleNamespace(center=SimpleNamespace(x=x, y=y), label="baseline", role="baseline")
         executor.execute_button_tap(button, self.region, dry_run=False, allow_taps=True)
 
+    @_window_blocked()
     def long_press(self, x: float, y: float, seconds: float) -> None:
         import pyautogui
 
         executor.bring_game_to_front()
-        pyautogui.moveTo(*self._point(x, y), duration=0.2)
+        point = self._point(x, y)
+        pyautogui.moveTo(*point, duration=0.2)
+        executor.ensure_game_window_at(*point)
         pyautogui.mouseDown()
         time.sleep(seconds)
         pyautogui.mouseUp()
 
+    @_window_blocked()
     def swipe(self, x1: float, y1: float, x2: float, y2: float, seconds: float) -> None:
         import pyautogui
 
         executor.bring_game_to_front()
-        pyautogui.moveTo(*self._point(x1, y1), duration=0.2)
-        pyautogui.dragTo(*self._point(x2, y2), duration=seconds, button="left")
+        start, end = self._point(x1, y1), self._point(x2, y2)
+        pyautogui.moveTo(*start, duration=0.2)
+        executor.ensure_game_window_at(*start)
+        executor.ensure_game_window_at(*end)
+        pyautogui.dragTo(*end, duration=seconds, button="left")
 
     def back(self) -> None:
         executor.execute_back_key(key=BACK_KEY, adb_path=ADB_PATH, adb_serial=ADB_SERIAL, dry_run=False, allow_taps=True)
+
+    def launch(self, package: str) -> None:
+        """게임을 끄지 않고 켜기만 합니다(원본 monkey 명령 자리)."""
+        component = executor.launch_component(lambda *args: self._adb("shell", *args), package)
+        self._adb("shell", "am", "start", "-n", component)
 
     def key(self, code: str) -> None:
         self._adb("shell", "input", "keyevent", code)

@@ -4,19 +4,24 @@ from __future__ import annotations
 
 import sys
 import unittest
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACKAGE_DIR))
 
 from action_executor import (
+    _activate_windows,
     active_application_name,
     activate_application,
+    ensure_game_fills,
+    execute_button_tap,
     execute_decision,
 )
+from capture_modes import _capture_game
 from schemas import AgentDecision
 
 
@@ -164,6 +169,109 @@ class ActionExecutorTests(unittest.TestCase):
             duration=0.20,
             button="left",
         )
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows 전용")
+    def test_tap_clicks_only_when_the_game_is_at_that_point(self) -> None:
+        """활성 창 제목이 맞아도 누를 자리에 다른 창이 있으면 누르지 않습니다. 음수 좌표도 그대로 넘깁니다."""
+
+        button = SimpleNamespace(center=SimpleNamespace(x=0.5, y=0.5), label="X", role="structure")
+        region = {"left": -200, "top": -100, "width": 100, "height": 100}
+        for title, clicks in (("LDPlayer", 1), ("Windows PowerShell", 0)):
+            user32 = MagicMock()
+            user32.GetWindowTextW.side_effect = lambda window, buffer, size: setattr(buffer, "value", title)
+            with (
+                self.subTest(title=title),
+                patch("action_executor.active_application_name", return_value="LDPlayer"),
+                patch("ctypes.WinDLL", return_value=user32),
+                patch("pyautogui.moveTo"),
+                patch("pyautogui.click") as click,
+            ):
+                tap = partial(execute_button_tap, button, region, dry_run=False, allow_taps=True,
+                              expected_window_title="LDPlayer")
+                if clicks:
+                    self.assertTrue(tap())
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "PowerShell"):
+                        tap()
+                self.assertEqual(click.call_count, clicks)
+                point = user32.WindowFromPoint.call_args.args[0]
+                self.assertEqual((point.x, point.y), (-150, -50))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows 전용")
+    def test_untitled_front_window_is_replaced_by_the_game_or_nothing_is_clicked(self) -> None:
+        """맨 앞이 제목 없는 창(작업 표시줄 팝업 등)이면 게임을 올리고, 그래도 게임이 아니면 누르지 않습니다."""
+
+        button = SimpleNamespace(center=SimpleNamespace(x=0.5, y=0.5), label="탭", role="structure")
+        region = {"left": 0, "top": 0, "width": 100, "height": 100}
+        for after, clicks in (("LDPlayer", 1), ("", 0)):
+            front = iter(["", after])
+            user32 = MagicMock()
+            user32.GetForegroundWindow.side_effect = lambda: next(front)
+            user32.GetAncestor.return_value = "LDPlayer"
+            user32.GetWindowTextW.side_effect = lambda window, buffer, size: setattr(buffer, "value", window)
+            with (
+                self.subTest(after=after),
+                patch("ctypes.WinDLL", return_value=user32),
+                patch("action_executor.activate_application") as activate,
+                patch("pyautogui.moveTo"),
+                patch("pyautogui.click") as click,
+            ):
+                tap = partial(execute_button_tap, button, region, dry_run=False, allow_taps=True,
+                              expected_window_title="LDPlayer")
+                if clicks:
+                    self.assertTrue(tap())
+                else:
+                    with self.assertRaises(RuntimeError):
+                        tap()
+                activate.assert_called_once_with("LDPlayer")
+                self.assertEqual(click.call_count, clicks)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows 전용")
+    def test_raising_a_refused_window_never_changes_its_size(self) -> None:
+        window = MagicMock(title="LDPlayer", isMinimized=False)
+        window.activate.side_effect = OSError
+        with (
+            patch("pygetwindow.getAllWindows", return_value=[window]),
+            patch("action_executor._force_foreground") as force,
+        ):
+            _activate_windows("LDPlayer")
+        force.assert_called_once_with(window._hWnd)
+        window.minimize.assert_not_called()
+        window.restore.assert_not_called()
+
+    def test_region_with_another_window_in_a_corner_is_refused(self) -> None:
+        def at(x, y):
+            if (x, y) == (99, 199):
+                raise RuntimeError("바탕화면")
+
+        with patch("action_executor.ensure_game_window_at", side_effect=at):
+            ensure_game_fills({"left": 0, "top": 0, "width": 99, "height": 199})
+            with self.assertRaises(RuntimeError):
+                ensure_game_fills({"left": 0, "top": 0, "width": 100, "height": 200})
+
+    def test_covered_capture_waits_then_gives_up(self) -> None:
+        """안 가리면 바로 찍고, 찍는 사이 가려진 그림은 버리고 다시 찍고, 계속 가려지면 멈춥니다."""
+        covered = RuntimeError("팝업")
+        for checks, sleeps, result in (
+            ([None, None], 0, "shot1"),
+            ([covered, None, covered, None, None], 2, "shot2"),
+            ([covered] * 99, 20, None),
+        ):
+            clock = [0.0]
+            with (
+                self.subTest(sleeps=sleeps),
+                patch("capture_modes.ensure_game_fills", side_effect=checks),
+                patch("capture_modes.capture_bgr", side_effect=["shot1", "shot2"]),
+                patch("capture_modes.time.monotonic", side_effect=lambda: clock[0]),
+                patch("capture_modes.time.sleep", side_effect=lambda s: clock.__setitem__(0, clock[0] + s)) as sleep,
+            ):
+                if result:
+                    self.assertEqual(_capture_game(None, {}), result)
+                    self.assertEqual(sleep.call_count, sleeps)
+                else:
+                    with self.assertRaises(RuntimeError):
+                        _capture_game(None, {})
+                    self.assertGreaterEqual(clock[0], 10)
 
 
 if __name__ == "__main__":

@@ -99,10 +99,12 @@ class FakeDevice:
     def settle(self, before):
         pass
 
-    def run(self, command, **kwargs):  # AdbShim이 부르는 adb 실행(가짜)
-        if "monkey" in command:
-            self.actions.append("relaunch")
-            self.screen = "home"
+    def launch(self, package):
+        self.actions.append(f"launch {package}")
+        self.screen = "home"
+
+    def run(self, command, **kwargs):  # AdbShim이 부르는 adb 실행(가짜). LDPlayer처럼 monkey가 없습니다.
+        assert "monkey" not in command
         return subprocess.CompletedProcess(command, 0, "", "")
 
 
@@ -223,7 +225,7 @@ def _explore(directory: str, device: FakeDevice, fake: FakeVlm, *, budget: int, 
         graph_dir=run_dir / "graph", max_steps=budget * 10, coverage_checkpoint_steps=checkpoint,
     )
     fake.graph = kobe.graph
-    shim = AdbShim(lambda *args: ["adb", *args], recorder, dry_run=False, run=device.run)
+    shim = AdbShim(lambda *args: ["adb", *args], recorder, dry_run=False, launch=device.launch, run=device.run)
     with ExitStack() as stack:
         for item in fake.patches():
             stack.enter_context(item)
@@ -310,11 +312,66 @@ class LdDeviceTests(unittest.TestCase):
         bundle = SimpleNamespace(full_image=np.zeros((4, 4, 3), np.uint8), full_region={"left": 0, "top": 0, "width": 4, "height": 4})
         with (
             patch.object(ld_device, "_bring_game_to_front", lambda: calls.append("front")),
-            patch.object(ld_device, "capture_configured", lambda sct: calls.append("capture") or bundle),
+            patch.object(ld_device, "capture_configured", lambda sct, require_game: calls.append(("capture", require_game)) or bundle),
         ):
             ld_device.LdDevice(object(), allow_taps=True).grab()
             ld_device.LdDevice(object(), allow_taps=False).grab()
-        self.assertEqual(calls, ["front", "capture", "capture"])
+        self.assertEqual(calls, ["front", ("capture", True), ("capture", False)])
+
+    def test_long_press_and_swipe_stop_when_another_window_is_there(self) -> None:
+        os.environ.setdefault("RUN_ID", "ui_kobe_test")
+        import ld_device
+
+        device = ld_device.LdDevice(object(), allow_taps=True)
+        device.region = {"left": 0, "top": 0, "width": 100, "height": 100}
+        with (
+            patch.object(ld_device.executor, "bring_game_to_front"),
+            patch.object(ld_device.executor, "ensure_game_window_at", side_effect=[RuntimeError, None, RuntimeError]) as check,
+            patch("pyautogui.moveTo"),
+            patch("pyautogui.mouseDown") as down,
+            patch("pyautogui.dragTo") as drag,
+        ):
+            with self.assertRaises(RuntimeError):
+                device.long_press(0.1, 0.2, 0)
+            with self.assertRaises(RuntimeError):  # 시작점은 게임, 끝점은 다른 창
+                device.swipe(0.1, 0.2, 0.3, 0.4, 0)
+        self.assertEqual([c.args for c in check.mock_calls], [(10, 20), (10, 20), (30, 40)])
+        down.assert_not_called()
+        drag.assert_not_called()
+
+    def test_only_window_errors_stop_the_run(self) -> None:
+        """다른 창이 막은 것만 Exception이 아닌 예외로 바꿉니다(원본의 except Exception이 삼키지 않게)."""
+        os.environ.setdefault("RUN_ID", "ui_kobe_test")
+        import ld_device
+
+        device = ld_device.LdDevice(object(), allow_taps=False)
+        covered = ld_device.executor.GameWindowError("다른 창")
+        self.assertFalse(issubclass(ld_device.WindowBlocked, Exception))
+        for error, expected in ((covered, ld_device.WindowBlocked), (RuntimeError("좌표"), RuntimeError)):
+            with (
+                patch.object(ld_device, "capture_configured", side_effect=error),
+                patch.object(ld_device.executor, "execute_button_tap", side_effect=error),
+                patch.object(ld_device.executor, "bring_game_to_front", side_effect=error),
+            ):
+                for act in (device.grab, lambda: device.tap(0, 0), lambda: device.long_press(0, 0, 0),
+                            lambda: device.swipe(0, 0, 1, 1, 0)):
+                    with self.assertRaises(expected):
+                        act()
+
+    def test_launch_starts_the_game_without_stopping_it(self) -> None:
+        os.environ.setdefault("RUN_ID", "ui_kobe_test")
+        import ld_device
+
+        device = ld_device.LdDevice(object(), allow_taps=True)
+        calls = []
+
+        def adb(*args):
+            calls.append(args)
+            return f"priority=0\n{GAME}/.MainActivity\n" if "resolve-activity" in args else ""
+
+        with patch.object(device, "_adb", adb):
+            device.launch(GAME)
+        self.assertEqual(calls[1:], [("shell", "am", "start", "-n", f"{GAME}/.MainActivity")])
 
 
 class RecorderTests(unittest.TestCase):
@@ -362,7 +419,7 @@ class ExploreTests(unittest.TestCase):
             self.assertEqual([line["strategy"] for line in journey], ["explore", "guard", "explore", "explore", "relaunch", "explore"])
             self.assertEqual((journey[1]["blocked"], journey[1]["executed"]), ("play_entry", False))
             self.assertNotIn("blocked", journey[2])
-            self.assertEqual(device.actions, ["tap home", "tap shop", "back browser", "relaunch", "back home"])
+            self.assertEqual(device.actions, ["tap home", "tap shop", "back browser", f"launch {GAME}", "back home"])
             self.assertTrue(all((run_dir / line["frame"]).exists() for line in journey))
             self.assertEqual(recorder.blocked_steps, 1)
             self.assertEqual({u["label"] for u in usage}, {"page_describe_and_state", "embedding", "node_verify", "instruction", "action"})
@@ -414,6 +471,27 @@ class ExploreTests(unittest.TestCase):
             self.assertIn("node_merge_audit", {u["label"] for u in usage})
             self.assertIn("exploration_target", {u["label"] for u in usage})
 
+    @unittest.skipUnless(AGENT_DIR.is_dir(), "SugarCrushSoda_GA 없음")
+    def test_blocked_window_stops_even_while_replaying(self) -> None:
+        """체크포인트의 경로 재생은 원본이 Exception을 삼키고 계속합니다. 다른 창이 막았으면 거기서도 멈춥니다."""
+        os.environ.setdefault("RUN_ID", "ui_kobe_test")
+        from ld_device import WindowBlocked
+
+        device = FakeDevice(taps={"home": "shop", "shop": "event"}, backs={"event": "home"})
+        tap = device.tap
+
+        def blocked_on_replay(x, y):
+            if len(device.actions) == 3:
+                raise WindowBlocked("다른 창")
+            tap(x, y)
+
+        device.tap = blocked_on_replay
+        fake = FakeVlm(['Tap the "Shop" icon', 'Tap the "Event" banner', "Go back to the previous screen", "남은 계획"],
+                       merge=("s1", "s2"), target="s1")
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(WindowBlocked):
+            _explore(directory, device, fake, budget=5, checkpoint=3)
+        self.assertEqual(fake.plans, ["남은 계획"])
+
     def _kobe(self, directory: str, device: FakeDevice):
         run_dir = Path(directory) / "uikobe_test"
         recorder = Recorder(run_dir, budget=10, game_package=GAME)
@@ -431,7 +509,7 @@ class ExploreTests(unittest.TestCase):
         device = FakeDevice(taps={}, backs={})
         with tempfile.TemporaryDirectory() as directory:
             kobe, recorder, _ = self._kobe(directory, device)
-            shim = AdbShim(lambda *args: ["adb", *args], recorder, dry_run=False, run=device.run)
+            shim = AdbShim(lambda *args: ["adb", *args], recorder, dry_run=False, launch=device.launch, run=device.run)
             client = kobe.action_client
             targets = [kobe_module, vlm, vlm.token_tracker, kobe.graph, kobe, client.chat.completions, client.embeddings]
             hooks = kobe_hooks(kobe, recorder, profile=_profile(), coords="pixel", shim=shim)
@@ -524,7 +602,7 @@ class ExploreTests(unittest.TestCase):
     def test_adb_text_output_is_read_as_utf8(self) -> None:
         calls = []
         shim = AdbShim(lambda *args: ["adb", *args], Recorder(Path(tempfile.mkdtemp()), 1, GAME), dry_run=False,
-                       run=lambda command, **kwargs: calls.append(kwargs))
+                       launch=None, run=lambda command, **kwargs: calls.append(kwargs))
         shim.run(["adb", "shell", "dumpsys", "input_method"], capture_output=True, text=True, timeout=3)
         shim.run(["adb", "shell", "am", "start"], stdout=subprocess.DEVNULL)
         self.assertEqual((calls[0]["encoding"], calls[0]["errors"]), ("utf-8", "replace"))

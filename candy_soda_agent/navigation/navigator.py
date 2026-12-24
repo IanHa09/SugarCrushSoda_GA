@@ -1029,11 +1029,15 @@ def _run_autodrive_step(
             return _StepResult("stop", stop_reason=reason, stop_kind="cancelled")
 
     profile = profile or active_profile()
-    if allow_taps and not dry_run:
+    tapping = allow_taps and not dry_run
+    if tapping:
         _bring_game_to_front()
-    bundle = capture_bundle(
-        sct, CAPTURE_MODE, MONITOR_INDEX, BOARD_OFFSET, WINDOW_OFFSET
-    )
+    try:
+        bundle = capture_bundle(
+            sct, CAPTURE_MODE, MONITOR_INDEX, BOARD_OFFSET, WINDOW_OFFSET, require_game=tapping
+        )
+    except RuntimeError as error:
+        return _StepResult("stop", stop_reason=str(error), stop_kind="error")
     # 채점용 스텝 캡처(eval/). 아는 화면이라 분석을 건너뛴 스텝도 남깁니다.
     frame = store.save_frame(f"{session_id}_{step:03d}", bundle.full_image)
     recent_records = load_recent_survey_records(SURVEY_DEDUP_SCAN_LIMIT)

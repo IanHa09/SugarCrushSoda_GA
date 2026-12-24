@@ -71,6 +71,11 @@ class FocusBeforeCaptureTests(AutodriveHarness):
         order, _ = self._run_with_focus(lambda: True)
         self.assertEqual(order, ["focus", "capture", "focus", "capture"])
 
+    def test_capture_of_another_window_stops_the_run_before_the_model(self) -> None:
+        mocks = self._run(captures=RuntimeError("게임이 아닌 창"), decisions=AssertionError, max_steps=2)
+        self.assertEqual((mocks["summary"].stop_kind, mocks["summary"].steps), ("error", 1))
+        self.assertEqual(mocks["tapped"], [])
+
     def test_focus_failure_is_logged_and_the_run_goes_on(self) -> None:
         def fail():
             raise RuntimeError("창 없음")
