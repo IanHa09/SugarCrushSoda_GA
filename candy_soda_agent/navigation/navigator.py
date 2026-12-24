@@ -68,7 +68,7 @@ from action_executor import (
 from capture import capture_bgr
 from capture_modes import capture_bundle
 from game_knowledge import GameProfile, active_profile, screen_policy, screen_type_ids
-from llm_request import usage_sink
+from llm_request import MalformedAnswer, usage_sink
 from config import (
     ADB_PATH,
     APP_RESTART_MAX,
@@ -1063,9 +1063,13 @@ def _run_autodrive_step(
         how = "직전과 같은 픽셀" if same_pixels else f"HOG {store.last_hog_match[1]:.3f}"
         print(f"[REUSE] 아는 화면 {node.id}({how}): 분석을 건너뜁니다.")
     else:
-        decision = analyze_survey_screen(
-            client, bundle.full_image, None, survey_context=recent_records, profile=profile
-        )
+        try:
+            decision = analyze_survey_screen(
+                client, bundle.full_image, None, survey_context=recent_records, profile=profile
+            )
+        except MalformedAnswer as error:
+            print(f"[SURVEY] {error} 이번 스텝은 건너뛰고 다시 봅니다.")
+            return _StepResult("skip")
         survey_buttons = len(decision.button_candidates)
         if survey_buttons >= profile.button_limit:
             print(

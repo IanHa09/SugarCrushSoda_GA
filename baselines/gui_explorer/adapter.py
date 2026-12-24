@@ -10,8 +10,8 @@ GUI-explorer 파일은 고치지 않습니다. auto_exploration()이 도는 동�
                              막은 행동은 예외를 내서 원본의 '실행 실패' 처리로 넘기고, 이력에 사실대로 적음
   - retrieval_batch_api, Ranker  지식 검색은 빈 결과(이 게임 지식이 아직 없음 → 임베딩·검색 서버 불필요)
   - get_apk                  LDPlayer adb로 APK를 받음(액티비티 목록은 작업 생성 프롬프트에 들어감)
-  - requests.post            LLM 호출 사용량을 llm_usage.jsonl로
-이 모듈은 SugarCrushSoda_GA의 navigation.screen_index만 import합니다(기기 쪽은 baselines/ld_device.py).
+  - requests.post            추론 설정(reasoning_effort)을 더하고, LLM 호출 사용량을 llm_usage.jsonl로
+이 모듈은 SugarCrushSoda_GA의 navigation.screen_index와 models만 import합니다(기기 쪽은 baselines/ld_device.py).
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ import cv2
 import requests
 from PIL import Image
 
+from models import reasoning_args
 from navigation.screen_index import ScreenIndex
 
 # 실제로 기기를 움직이는 행동. 나머지(status, answer, open_app, wait 등)는 누르지 않고 기록만 합니다.
@@ -339,12 +340,13 @@ def explorer_hooks(em, gx, device: ExplorerDevice, recorder: Recorder, *, profil
                               package=device.get_top_package_name())
         return stop, data
 
-    def parsed(output):
-        reason, action = parse(output)
+    def parsed(raw_reason_action_output):
+        reason, action = parse(raw_reason_action_output)
         recorder.reason = reason or ""
         return reason, action
 
-    def acted(action, controller, elements=None, screen_size=None):
+    def acted(action, device_controller, screen_elements=None, screen_size=None):
+        # 인수 이름은 원본과 같게 둡니다. 원본 input_text가 먼저 칸을 누를 때 이 함수를 이름으로 부릅니다(12-17 드림).
         """에이전트가 고른 행동: 화면을 본 스텝으로 기록하고, 막거나 기록만 할 때는 누르지 않습니다.
 
         막은 행동은 예외를 냅니다. 원본 step()이 그걸 '실행 실패'로 처리하고(converted_action=error_retry)
@@ -365,11 +367,11 @@ def explorer_hooks(em, gx, device: ExplorerDevice, recorder: Recorder, *, profil
             raise RuntimeError(f"blocked by safety rule ({blocked})")
         if not acting or device.dry_run:
             return None
-        result = execute(action, controller, elements, screen_size)
+        result = execute(action, device_controller, screen_elements, screen_size)
         device.settle()
         return result
 
-    def replayed(action, controller, elements=None, screen_size=None):
+    def replayed(action, device_controller, screen_elements=None, screen_size=None):
         """부모 상태 복원: 저장된 행동을 화면 확인 없이 다시 누릅니다(UI-KOBE의 경로 재생과 같은 기록).
         누르지 않는 행동(status 등)은 다시 누르지도 세지도 않습니다."""
         if action.action_type not in ACTING:
@@ -377,7 +379,7 @@ def explorer_hooks(em, gx, device: ExplorerDevice, recorder: Recorder, *, profil
         recorder.log_step(describe(action), executed=not device.dry_run, strategy="replay")
         if device.dry_run:
             return None
-        result = execute(action, controller, elements, screen_size)
+        result = execute(action, device_controller, screen_elements, screen_size)
         device.settle()
         return result
 
@@ -390,6 +392,9 @@ def explorer_hooks(em, gx, device: ExplorerDevice, recorder: Recorder, *, profil
         return "OK" if Path(local_apk_path).exists() else "ERROR"
 
     def posted(url, *args, **kwargs):
+        payload = kwargs.get("json") or {}
+        if "messages" in payload:  # 추론 설정을 autodrive와 같게(gpt-4o는 붙는 것이 없음)
+            kwargs["json"] = {**reasoning_args(payload.get("model", "")), **payload}
         started = time.perf_counter()
         response = post(url, *args, **kwargs)
         if str(url).endswith("/chat/completions"):
@@ -410,7 +415,7 @@ def explorer_hooks(em, gx, device: ExplorerDevice, recorder: Recorder, *, profil
         (gx, "execute_adb_action", acted),
         (em, "execute_adb_action", replayed),
         (gx, "retrieval_batch_api", lambda queries, *args, **kwargs: [[] for _ in queries]),
-        (gx, "Ranker", lambda instruction, entries, *args, **kwargs: entries),
+        (gx, "Ranker", lambda instruction, knowledge_entries, *args, **kwargs: knowledge_entries),
         (em, "get_apk", pulled),
         (requests, "post", posted),
     ]

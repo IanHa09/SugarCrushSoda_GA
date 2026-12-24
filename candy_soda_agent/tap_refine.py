@@ -40,6 +40,7 @@ from config import (
 )
 from game_knowledge import label_rules, render_prompt
 from llm_request import request_structured_vision
+from models import coord_rule, from_pixels, to_pixels
 from navigation.policy import nav_tab_ordinal
 from schemas import ExitLocation, NavTabs, TapLocation
 
@@ -214,8 +215,10 @@ def build_grid_view(
     return GridView(image=view, x0=x0, y0=y0, scale=scale, cell=cell, cols=cols, rows=rows)
 
 
-def resolve_location(location: TapLocation, view: GridView) -> tuple[float, float] | None:
-    """모델 답(칸 + 픽셀)을 표시 이미지 좌표 하나로 정합니다.
+def resolve_location(
+    location: TapLocation, view: GridView, model: str = ""
+) -> tuple[float, float] | None:
+    """모델 답(칸 + 좌표)을 표시 이미지 픽셀 하나로 정합니다. model이 비율로 답하면 먼저 픽셀로 바꿉니다.
 
     - 픽셀이 이미지 안이고, 칸이 없거나 칸에서 한 칸 이내면 픽셀을 씁니다.
     - 픽셀이 칸과 크게 어긋나거나 이미지 밖이면 칸 중심을 씁니다.
@@ -224,17 +227,18 @@ def resolve_location(location: TapLocation, view: GridView) -> tuple[float, floa
     if not location.found:
         return None
     cell = parse_cell(location.cell, view.cols, view.rows)
-    pixel_ok = 0 <= location.x < view.width and 0 <= location.y < view.height
+    x, y = to_pixels(model, location.x, location.y, view.width, view.height)
+    pixel_ok = 0 <= x < view.width and 0 <= y < view.height
 
     if pixel_ok:
         if cell is None:
-            return float(location.x), float(location.y)
+            return float(x), float(y)
         col, row = cell
         tolerance = view.cell
         left, top = col * view.cell - tolerance, row * view.cell - tolerance
         right, bottom = (col + 1) * view.cell + tolerance, (row + 1) * view.cell + tolerance
-        if left <= location.x <= right and top <= location.y <= bottom:
-            return float(location.x), float(location.y)
+        if left <= x <= right and top <= y <= bottom:
+            return float(x), float(y)
 
     if cell is not None:
         col, row = cell
@@ -247,7 +251,7 @@ def resolve_location(location: TapLocation, view: GridView) -> tuple[float, floa
 # -- 모델 질의 ------------------------------------------------------------------
 
 
-def _build_prompt(button, view: GridView, *, zoomed: bool) -> tuple[str, str]:
+def _build_prompt(button, view: GridView, *, zoomed: bool, model: str = "") -> tuple[str, str]:
     scope = (
         f"게임 화면의 일부를 {view.scale:.1f}배 확대한 것이다. 이전 추정 위치는 "
         "이미지 가운데 근처지만 틀렸을 수 있다."
@@ -265,6 +269,7 @@ def _build_prompt(button, view: GridView, *, zoomed: bool) -> tuple[str, str]:
         label=getattr(button, "label", "") or "(이름 없음)",
         role=getattr(button, "role", "unknown"),
         reason=getattr(button, "reason", "") or "-",
+        coord_rule=coord_rule(model),
     )
 
 
@@ -277,7 +282,7 @@ def _ask(
     model: str,
     request: Callable[..., Any],
 ) -> TapLocation:
-    system_prompt, prompt = _build_prompt(button, view, zoomed=zoomed)
+    system_prompt, prompt = _build_prompt(button, view, zoomed=zoomed, model=model)
     return request(
         client,
         model=model,
@@ -336,7 +341,7 @@ def refine_tap_target(
             return result
         result.api_calls += 1
 
-        resolved = resolve_location(location, view)
+        resolved = resolve_location(location, view, model)
         source = view.to_source(*resolved) if resolved is not None else None
         if source is not None:
             source = (min(max(source[0], 0), width - 1), min(max(source[1], 0), height - 1))
@@ -436,6 +441,7 @@ def find_nav_tabs(
         height=view.height,
         last_col=column_name(view.cols - 1),
         rows=view.rows,
+        coord_rule=coord_rule(model),
     )
     try:
         answer: NavTabs = request(
@@ -460,7 +466,7 @@ def find_nav_tabs(
     tabs = []
     for index, tab in enumerate(answer.tabs):  # 순서는 선택된 탭까지 포함해 셉니다.
         point = resolve_location(
-            TapLocation(found=True, cell=tab.cell, x=tab.x, y=tab.y, confidence=1.0), view
+            TapLocation(found=True, cell=tab.cell, x=tab.x, y=tab.y, confidence=1.0), view, model
         )
         if point is None:
             continue
@@ -477,14 +483,15 @@ def is_risky_exit_label(label: str) -> bool:
 
 
 def _exit_prompt(
-    view: GridView, failed_points: list[tuple[int, int]], hint: str = ""
+    view: GridView, failed_points: list[tuple[int, int]], hint: str = "", model: str = ""
 ) -> tuple[str, str]:
     # 상황 설명(예: 플레이 화면에서 나오는 중). 게임 지식 파일의 play_exit_hint가 들어옵니다.
     situation = f"\n지금 상황: {hint.strip()}\n" if hint and hint.strip() else ""
     avoid = ""
     if failed_points:
         shown = ", ".join(
-            f"({round(x * view.scale)}, {round(y * view.scale)})" for x, y in failed_points[-4:]
+            str(from_pixels(model, x * view.scale, y * view.scale, view.width, view.height))
+            for x, y in failed_points[-4:]
         )
         avoid = (
             f"\n이미 이 근처를 눌렀지만 화면이 그대로였다: {shown}. 그 자리는 다시 고르지 않는다."
@@ -498,6 +505,7 @@ def _exit_prompt(
         cell=view.cell,
         situation=situation,
         avoid=avoid,
+        coord_rule=coord_rule(model),
     )
 
 
@@ -517,7 +525,7 @@ def find_exit_target(
 
     height, width = image.shape[:2]
     view = build_grid_view(image, (0, 0, width, height))
-    system_prompt, prompt = _exit_prompt(view, list(failed_points or []), hint)
+    system_prompt, prompt = _exit_prompt(view, list(failed_points or []), hint, model)
     try:
         location: ExitLocation = request(
             client,
@@ -548,6 +556,7 @@ def find_exit_target(
             confidence=location.confidence,
         ),
         view,
+        model,
     )
     if resolved is None or location.confidence < min_confidence:
         return ExitTarget(

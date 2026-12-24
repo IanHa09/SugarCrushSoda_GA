@@ -107,7 +107,7 @@ class ScoreTests(unittest.TestCase):
             base = Path(directory)
             folders = {
                 "autodrive": base / "S" / "output" / "g" / "runs" / "run_2026-12-16_10-00-00" / "navigation",
-                "UI-KOBE": base / "UI-KOBE" / "ldplayer" / "runs" / "g" / "uikobe_2026-12-16_11-00-00",
+                "UI-KOBE": base / "S" / "baselines" / "uikobe" / "runs" / "g" / "uikobe_2026-12-16_11-00-00",
                 "GUI-explorer": base / "S" / "baselines" / "gui_explorer" / "runs" / "g" / "explorer_2026-12-01_09-00-00",
             }
             for folder in folders.values():

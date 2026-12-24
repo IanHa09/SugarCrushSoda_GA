@@ -6,6 +6,9 @@ GUI-explorer가 옆 폴더(또는 GUI_EXPLORER_DIR)에 없으면 건너뜁니다
 
 from __future__ import annotations
 
+import contextlib
+import inspect
+import io
 import json
 import os
 import sys
@@ -130,9 +133,11 @@ class FakeLlm:
         self.actions = list(actions)
         self.calls = 0
         self.action_prompts: list[str] = []
+        self.efforts: set = set()  # 요청에 붙은 reasoning_effort
 
     def __call__(self, url, *args, json=None, **kwargs):
         self.calls += 1
+        self.efforts.add(json.get("reasoning_effort"))
         content = json["messages"][0]["content"]
         text = content if isinstance(content, str) else next(c["text"] for c in content if c["type"] == "text")
         if "practical user tasks" in text:
@@ -154,6 +159,43 @@ def profile():
         is_play_entry=lambda text: bool({"play", "start"} & words(text)),
         is_external=lambda text: bool({"ad", "share", "invite"} & words(text)),
     )
+
+
+def _call_problem(original, hook) -> str | None:
+    """원본을 부르던 두 방식(모두 위치 인수, 모두 키워드 인수)으로 훅을 부를 수 있는지. 안 되면 그 이유."""
+    P = inspect.Parameter
+    try:
+        params = [p for p in inspect.signature(original).parameters.values() if p.kind not in (P.VAR_POSITIONAL, P.VAR_KEYWORD)]
+        hook_sig = inspect.signature(hook)
+    except (TypeError, ValueError):  # 서명을 못 읽는 내장 함수
+        return None
+    keyword_only = {p.name: None for p in params if p.kind == P.KEYWORD_ONLY}
+    by_position = lambda p: p.kind == P.POSITIONAL_ONLY or p.name == "self"  # noqa: E731 - self는 키워드로 안 부름
+    calls = [
+        ([None for p in params if p.kind != P.KEYWORD_ONLY], keyword_only),
+        ([None for p in params if by_position(p)], {p.name: None for p in params if not by_position(p)}),
+    ]
+    for args, kwargs in calls:
+        try:
+            hook_sig.bind(*args, **kwargs)
+        except TypeError as error:
+            return str(error)
+    return None
+
+
+def hook_call_problems(targets, hooks) -> list[str]:
+    """hooks(컨텍스트)가 targets에서 바꾸는 함수마다 원본처럼 부를 수 있는지 봅니다(12-17 input_text 89번 실패)."""
+    before = [{name: getattr(target, name, None) for name in dir(target)} for target in targets]
+    problems = []
+    with hooks:
+        for target, attrs in zip(targets, before):
+            for name, original in attrs.items():
+                hook = getattr(target, name, None)
+                if callable(original) and callable(hook) and hook != original:
+                    problem = _call_problem(original, hook)
+                    if problem:
+                        problems.append(f"{name}: {problem}")
+    return problems
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -214,6 +256,12 @@ class ExplorationTest(unittest.TestCase):
         self.llm = llm
         return ld, recorder, steps, usage, stop
 
+    def test_reasoning_setting_matches_autodrive(self):
+        for model, effort in (("gpt-4o", None), ("qwen3.8-flash", "none")):
+            with patch.dict(os.environ, {"OPENAI_API_MODEL": model}):
+                self.explore([], budget=3)
+            self.assertEqual(self.llm.efforts, {effort})
+
     def test_grid_number_is_drawn_at_cell_center(self):
         image = np.zeros((200, 100, 3), np.uint8)
         cells = grid_elements(100, 200, 2, 4)
@@ -261,6 +309,54 @@ class ExplorationTest(unittest.TestCase):
         ld, _, steps, _, _ = self.explore(actions, budget=4, dry_run=True)
         self.assertEqual(ld.actions, [])
         self.assertFalse(any(s["executed"] for s in steps))
+
+    def test_hooks_and_device_accept_the_original_arguments(self):
+        """훅과 ExplorerDevice가 원본 함수·원본 Device 메서드와 같은 인수를 받는지(원본이 키워드로 부르는 곳이 있음)."""
+        ld = FakeLd()
+        recorder = Recorder(Path(tempfile.mkdtemp()) / "run_2026-12-17", 5, GAME, 0.10)
+        device = ExplorerDevice(ld, FakeAdb(ld), recorder, package=GAME, grid=(2, 4), dry_run=False, launch_wait=0)
+        hooks = explorer_hooks(self.em, self.gx, device, recorder, profile=profile())
+        self.assertEqual(hook_call_problems([self.em, self.gx, self.gx.GUI_explorer, requests], hooks), [])
+        original = self.gx.Device
+        problems = [f"{name}: {_call_problem(getattr(original, name), getattr(ExplorerDevice, name))}"
+                    for name in vars(ExplorerDevice) if callable(getattr(original, name, None)) and name != "__init__"
+                    and _call_problem(getattr(original, name), getattr(ExplorerDevice, name))]
+        self.assertEqual(problems, [])
+
+    def test_every_action_type_runs_without_failure(self):
+        """원본 행동 목록(json_action)의 모든 종류를 모델이 골라도 '실행 실패'가 나지 않습니다."""
+        kinds = [
+            {"action_type": "click", "index": 1},
+            {"action_type": "double_tap", "index": 1},
+            {"action_type": "long_press", "index": 1},
+            {"action_type": "input_text", "text": "abc", "index": 1},
+            {"action_type": "keyboard_enter"},
+            {"action_type": "scroll", "direction": "down"},
+            {"action_type": "swipe", "direction": "left"},
+            {"action_type": "navigate_back"},
+            {"action_type": "navigate_home"},
+            {"action_type": "open_app", "app_name": "Match3"},
+            {"action_type": "wait"},
+            {"action_type": "answer", "text": "done"},
+        ]
+        actions = [(f"Try {kind['action_type']}.", kind) for kind in kinds]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ld, _, steps, _, _ = self.explore(actions, budget=40, depth=1)
+        self.assertNotIn("Failed to execute action", out.getvalue())
+        done = {s["selected_button"].split(" ")[0] for s in steps if s["executed"]}
+        self.assertLessEqual({"click", "double_tap", "long_press", "input_text", "keyboard_enter", "scroll", "swipe",
+                              "navigate_back", "navigate_home"}, done)
+
+    def test_input_text_taps_the_field_then_types(self):
+        # 원본은 input_text 때 칸을 먼저 누르려고 execute_adb_action을 키워드 인수로 다시 부릅니다(12-17 드림: 89번 실패).
+        actions = [
+            ("Enter a name in the field.", {"action_type": "input_text", "text": "abc", "index": 1}),
+            ("Name entered.", {"action_type": "status", "goal_status": "complete"}),
+        ]
+        ld, _, steps, _, _ = self.explore(actions, budget=6, depth=1)
+        self.assertEqual(ld.actions[1:3], ["tap home 0.12", "text abc"])
+        self.assertEqual([s["selected_button"].split(" |")[0] for s in steps[1:3]], ["input_text #1 'abc'", "click #1 'abc'"])
 
 
 if __name__ == "__main__":

@@ -19,9 +19,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -47,6 +48,25 @@ NAV_POSITION_VALUES = frozenset({*NAV_POSITIONS, "none", "varies"})
 # 프롬프트가 요청하는 버튼 후보 기본 개수와, 탭바 탭을 더한 최대 개수(schemas와 같은 값).
 BASE_BUTTON_LIMIT = 6
 MAX_BUTTON_LIMIT = 10
+
+# [사전지식 빼기 실험] KNOWLEDGE_OFF에 적은 지식을 빼고 돌립니다(쉼표로 여러 개, all이면 전부).
+#   layout_hints : 장르에서 흔한 UI 형태 설명
+#   nav_bar      : 탭바 규칙·탭바 전용 찾기·탭 수만큼 늘린 버튼 상한, UI 형태 설명 중 탭바 이야기
+#   screen_types : 화면 타입 설명·고르는 원칙, 화면 역할 목록(타입 이름은 플레이 화면 판정에 필요해 남김)
+# 안전 규칙(play_entry_labels, external_labels, 플레이에서 나오기)은 늘 켭니다.
+KNOWLEDGE_KINDS = frozenset({"layout_hints", "nav_bar", "screen_types"})
+
+
+def parse_knowledge_off(text: str) -> frozenset[str]:
+    kinds = {part.strip() for part in text.split(",") if part.strip()}
+    if kinds == {"all"}:
+        return KNOWLEDGE_KINDS
+    if kinds - KNOWLEDGE_KINDS:
+        raise ValueError(f"KNOWLEDGE_OFF에는 all 또는 {sorted(KNOWLEDGE_KINDS)}만 쓸 수 있습니다: {text!r}")
+    return frozenset(kinds)
+
+
+KNOWLEDGE_OFF = parse_knowledge_off(os.getenv("KNOWLEDGE_OFF", ""))
 
 _SCREEN_TYPE_ID = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -785,6 +805,20 @@ def survey_prompt_block(profile: GameProfile) -> str:
     return "\n".join(lines)
 
 
+def without_knowledge(profile: GameProfile, off: frozenset[str]) -> GameProfile:
+    """off에 적힌 사전지식을 뺀 프로필(KNOWLEDGE_OFF)."""
+
+    if "layout_hints" in off:
+        profile = replace(profile, layout_hints=())
+    if "nav_bar" in off:
+        hints = tuple(hint for hint in profile.layout_hints if not re.search("탭바|네비게이션 바", hint))
+        profile = replace(profile, layout_hints=hints, nav_bar_position="none", nav_tabs=(), nav_max_tabs=0)
+    if "screen_types" in off:
+        types = tuple(replace(screen, description="") for screen in profile.screen_types)
+        profile = replace(profile, screen_types=types, screen_type_rules=(), screen_map=None)
+    return profile
+
+
 # -- 현재 게임 -------------------------------------------------------------------
 
 _ACTIVE_PROFILE: GameProfile | None = None
@@ -797,7 +831,7 @@ def active_profile() -> GameProfile:
     if _ACTIVE_PROFILE is None:
         from config import GAME_TITLE
 
-        _ACTIVE_PROFILE = load_game_profile(GAME_TITLE)
+        _ACTIVE_PROFILE = without_knowledge(load_game_profile(GAME_TITLE), KNOWLEDGE_OFF)
     return _ACTIVE_PROFILE
 
 

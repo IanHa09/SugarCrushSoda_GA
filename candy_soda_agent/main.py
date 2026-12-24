@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -20,11 +21,12 @@ if __name__ == "__main__" and not {"-h", "--help"} & set(sys.argv):
 
     select_game(sys.argv[1:])
 
-from openai import OpenAI
-
 from cli import build_run_plan, parse_args
-from config import RUN_DIR, RUN_ID
+from config import GAME_TITLE, MODEL, RUN_DIR, RUN_ID, SURVEY_MODEL, TAP_MODEL
+from game_knowledge import KNOWLEDGE_OFF
 from hotkeys import AUTO_RUNNING, EXIT_REQUESTED, release_hotkeys, setup_hotkeys
+from llm_request import check_api
+from models import make_client, spec_for
 from navigation.navigator import run_autodrive
 from run_loop import run
 from safety_guard import make_cancel_check
@@ -46,6 +48,24 @@ def _print_metrics(header: str) -> None:
     print(f"[METRICS] {md_path}")
 
 
+def _write_run_json(stop: str, steps: int, budget: int) -> None:
+    """이 run의 조건과 끝난 이유(베이스라인의 run.json과 같은 이름). 채점과 연속 실행이 읽습니다."""
+
+    summary = {
+        "system": "autodrive",
+        "experiment": os.getenv("EXPERIMENT", ""),
+        "run": RUN_ID,
+        "game": GAME_TITLE,
+        "steps": steps,
+        "budget": budget,
+        "stop": stop,
+        "models": {"survey": SURVEY_MODEL, "tap": TAP_MODEL},
+        "knowledge_off": sorted(KNOWLEDGE_OFF),
+    }
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
+    (RUN_DIR / "run.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def run_autodrive_sessions(client, plan, cancel_check) -> None:
     """--autodrive-repeat N: 세션을 N번 이어서 돌립니다(같은 run에 누적).
 
@@ -55,6 +75,7 @@ def run_autodrive_sessions(client, plan, cancel_check) -> None:
 
     repeats = plan.args.autodrive_repeat
     print(f"[AUTODRIVE] run: {RUN_ID} / 세션 {repeats}회 x 최대 {plan.args.autodrive_steps}스텝")
+    steps = 0
     for index in range(1, repeats + 1):
         if repeats > 1:
             print(f"\n[AUTODRIVE] ===== 세션 {index}/{repeats} 시작 =====")
@@ -64,6 +85,8 @@ def run_autodrive_sessions(client, plan, cancel_check) -> None:
             allow_taps=plan.autodrive_taps,
             cancel_check=cancel_check,
         )
+        steps += summary.steps
+        _write_run_json(summary.stop_kind, steps, repeats * plan.args.autodrive_steps)
         _print_metrics(f"[{index}/{repeats}]")
         # play_stuck: 플레이 화면에서 못 나옴. 다음 세션도 같은 화면에서 시작하므로 멈춥니다.
         if summary.stop_kind in {"converged", "cancelled", "error", "blocked", "play_stuck"}:
@@ -95,14 +118,15 @@ def main() -> None:
         if not (plan.args.once or plan.args.auto or plan.survey_mode):
             return
 
-    # OpenAI()는 환경변수 OPENAI_API_KEY를 읽습니다.
-    if not os.getenv("OPENAI_API_KEY"):
-        raise RuntimeError(
-            "OPENAI_API_KEY가 설정되지 않았습니다. "
-            'PowerShell에서 $env:OPENAI_API_KEY="키"를 먼저 실행하세요.'
-        )
-
-    client = OpenAI()
+    surveying = plan.autodrive_mode or plan.survey_mode
+    models = {SURVEY_MODEL, TAP_MODEL} if surveying else {MODEL}
+    if len({spec_for(model) for model in models}) > 1:
+        raise SystemExit(f"[API] 조사 모델과 탭 모델은 같은 회사여야 합니다: {SURVEY_MODEL}, {TAP_MODEL}")
+    client = make_client(SURVEY_MODEL if surveying else MODEL)
+    for model in sorted(models):
+        problem = check_api(client, model)
+        if problem:
+            raise SystemExit(f"[API] {problem}")
     if plan.autodrive_mode:
         # --hotkeys를 켜야 ESC로 자동 탐색을 취소할 수 있습니다.
         keyboard = setup_hotkeys(plan.args.hotkeys)

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import cv2
 import numpy as np
+from pydantic import BaseModel
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACKAGE_DIR))
@@ -24,28 +25,26 @@ from schemas import SurveyDecision
 from test_navigation import _patched_storage_paths, _tiny_bundle
 
 
-class _FakeResponses:
-    def __init__(self, result=None, error: Exception | None = None):
-        self.result = result
-        self.error = error
-
-    def parse(self, **request):
-        if self.error is not None:
-            raise self.error
-        return self.result
+class _Answer(BaseModel):
+    text: str
 
 
 def _client(result=None, error: Exception | None = None) -> SimpleNamespace:
-    return SimpleNamespace(responses=_FakeResponses(result, error))
+    def create(**request):
+        if error is not None:
+            raise error
+        return result
+
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
 
 
-def _response(parsed="ok", input_tokens=1200, output_tokens=80, cached=0) -> SimpleNamespace:
+def _response(input_tokens=1200, output_tokens=80, cached=0) -> SimpleNamespace:
     return SimpleNamespace(
-        output_parsed=parsed,
+        choices=[SimpleNamespace(message=SimpleNamespace(content='{"text": "ok"}'))],
         usage=SimpleNamespace(
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            input_tokens_details=SimpleNamespace(cached_tokens=cached),
+            prompt_tokens=input_tokens,
+            total_tokens=input_tokens + output_tokens,
+            prompt_tokens_details=SimpleNamespace(cached_tokens=cached),
         ),
     )
 
@@ -59,7 +58,7 @@ def _ask(client):
         full_image=np.zeros((4, 4, 3), dtype=np.uint8),
         board_image=None,
         board_note="",
-        text_format=object,
+        text_format=_Answer,
         max_output_tokens=100,
         timing_label="SURVEY TIMING",
         missing_response_message="응답 없음",
@@ -73,7 +72,7 @@ class UsageSinkTests(unittest.TestCase):
         with usage_sink(records.append):
             result = _ask(_client(_response(input_tokens=1500, output_tokens=90, cached=256)))
 
-        self.assertEqual(result, "ok")
+        self.assertEqual(result.text, "ok")
         self.assertEqual(len(records), 1)
         record = records[0]
         self.assertEqual(record["label"], "SURVEY TIMING")
@@ -112,7 +111,7 @@ class UsageSinkTests(unittest.TestCase):
             raise OSError("disk full")
 
         with usage_sink(broken):
-            self.assertEqual(_ask(_client(_response())), "ok")
+            self.assertEqual(_ask(_client(_response())).text, "ok")
 
 
 class FrameTests(unittest.TestCase):

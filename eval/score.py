@@ -32,11 +32,19 @@ CHECKPOINTS = (25, 50, 100, 150)  # 발견 곡선(M8)을 보는 스텝
 # 시스템마다 run 폴더 위치(SugarCrushSoda_GA 기준). 같은 형식(journeys.jsonl)으로 쓰면 어느 시스템이든 채점합니다.
 SYSTEMS = {
     "autodrive": "output/{game}/runs",
-    "UI-KOBE": "../UI-KOBE/ldplayer/runs/{game}",
+    "UI-KOBE": "baselines/uikobe/runs/{game}",
     "GUI-explorer": "baselines/gui_explorer/runs/{game}",
 }
-# $ / 100만 토큰(입력, 출력). OpenAI 표준 가격, 2026-12 확인. 없는 모델이 섞이면 비용 칸은 '-'.
-PRICES = {"gpt-4o-mini": (0.15, 0.60), "gpt-4.1-mini": (0.40, 1.60), "text-embedding-3-small": (0.02, 0.0)}
+# $ / 100만 토큰(입력, 출력). 회사별 표준 가격(캐시 할인 없음), 2026-12 확인. 없는 모델이 섞이면 비용 칸은 '-'.
+PRICES = {
+    "gpt-4o-mini": (0.15, 0.60),
+    "gpt-4o-mini-2024-07-18": (0.15, 0.60),
+    "gpt-4.1-mini": (0.40, 1.60),
+    "text-embedding-3-small": (0.02, 0.0),
+    "qwen3.8-flash": (0.15, 0.47),
+    "gpt-6.1-terra": (1.00, 5.00),
+    "gemini-4-hydrogen": (1.50, 7.50),
+}
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -74,6 +82,15 @@ def find_run(game: str, run: str) -> Path | None:
 def system_of(game: str, run: Path) -> str:
     path = run.resolve()
     return next((system for system, root in system_roots(game).items() if root in path.parents), "기타")
+
+
+def condition_of(run: Path) -> str:
+    """시스템 이름 뒤에 붙일 실험 이름(run.json의 experiment, eval/run_batch.py가 정함). 조건이 다른 run을
+    한 평균으로 섞지 않으려고 씁니다. 실험 이름이 없는 run은 빈 문자열."""
+    folder = run.parent if run.name == "navigation" else run
+    path = folder / "run.json"
+    experiment = json.loads(path.read_text(encoding="utf-8")).get("experiment") if path.exists() else ""
+    return f" [{experiment}]" if experiment else ""
 
 
 def run_date(run: Path) -> str:
@@ -192,7 +209,7 @@ def mean_range(values: list[float]) -> str:
 
 
 def summary_rows(scores: list[dict]) -> list[list]:
-    """시스템별 평균(범위). 공정성 규칙: 시스템마다 2번 이상 돌려 평균과 범위를 보고."""
+    """시스템·실험 조건별 평균(범위). 공정성 규칙: 시스템마다 2번 이상 돌려 평균과 범위를 보고."""
     rows = []
     for system in dict.fromkeys(s["system"] for s in scores):
         group = [s for s in scores if s["system"] == system]
@@ -289,7 +306,7 @@ def main() -> None:
     runs = [run for run in runs if run_date(run) >= args.since]
     scores = [score_run(run, gt, labels.get(run_name(run), {})) for run in runs]
     for s, run in zip(scores, runs):
-        s["system"] = system_of(args.game, run)
+        s["system"] = system_of(args.game, run) + condition_of(run)
 
     lines = [
         f"# {args.game} 채점" + (f" ({args.since} 이후 run)" if args.since else ""), "",

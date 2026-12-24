@@ -84,11 +84,26 @@ python eval/score.py dream_mania <run 폴더> --add-unlabeled  # 라벨 없는 �
    | 시스템 | run 폴더(SugarCrushSoda_GA 기준) |
    |---|---|
    | autodrive | `output/<게임>/runs/` |
-   | UI-KOBE | `../UI-KOBE/ldplayer/runs/<게임>/` |
+   | UI-KOBE | `baselines/uikobe/runs/<게임>/` |
    | GUI-explorer | `baselines/gui_explorer/runs/<게임>/` |
 
-   시스템별 평균은 표에 들어간 run을 그대로 평균하므로, 본 실험만 보려면 `--since <실험 날짜>`를 붙인다. 비용($)은 `score.py`의 `PRICES`(OpenAI 표준 가격, 캐시 할인 없음)로 계산하고, 가격표에 없는 모델(예: Qwen)이 섞이면 `-`로 둔다.
+   시스템별 평균은 표에 들어간 run을 그대로 평균하므로, 본 실험만 보려면 `--since <실험 날짜>`를 붙인다. 비용($)은 `score.py`의 `PRICES`(회사별 표준 가격, 캐시 할인 없음)로 계산하고, 가격표에 없는 모델이 섞이면 `-`로 둔다. `run.json`에 실험 이름이 있으면 `autodrive [M1-qwen]`처럼 조건별로 따로 평균한다.
 3. `--edges 20`으로 만든 `edge_check/<run>.html`을 열어 틀린 간선 번호를 적는다. M5 = 1 − 틀린 수 ÷ 고른 수. 간선은 고정 시드로 고르므로 다시 실행해도 같다.
+
+## 추가 실험 연속 실행 (`run_batch.py`)
+
+조건표는 `run_batch.py`의 `EXPERIMENTS`다(9개 조건 × 게임 3개 × 2회 = 54 run).
+
+```
+python eval/run_batch.py --dry-run                                  # 남은 run만 보기
+python eval/run_batch.py --only M4-terra --games "Anipang 2" --steps 10 --rounds 1   # 짧은 시험
+python eval/run_batch.py --backup C:\backup\exp.ldbk                # 전부, run마다 백업 복원
+```
+
+- **이어 하기**: 끝난 run은 `run.json`(실험 이름, 스텝 예산, 끝난 이유)으로 알아본다. 같은 명령을 다시 실행하면 남은 것만 돈다. 오류나 취소로 끝난 run은 다시 돈다.
+- **백업**: 세 게임을 모두 홈까지 열어 본 상태에서 `ldconsole.exe backup --index 0 --file C:\backup\exp.ldbk`로 한 번 만든다. `--backup`은 run마다 그 LDPlayer 인스턴스를 백업으로 **덮어쓴다**. 번호는 `ldconsole.exe list2`로 보고, 0이 아니면 `LDPLAYER_INDEX`에 적는다.
+- **시작 화면**: 게임을 켜고 40초 기다린다. 시작 팝업이 있을 수 있으니 처음에는 `--pause`로 화면을 확인한다.
+- **멈춤**: 2번 이어서 실패하면(잔액 부족 등) 멈춘다. PC 절전은 꺼 둔다.
 
 ## 공정성 규칙
 
@@ -180,5 +195,6 @@ python eval/score.py dream_mania <run 폴더> --add-unlabeled  # 라벨 없는 �
 - 12-15: 세 시스템 한 번에 채점.
   - run 폴더를 안 주면 라벨에 있는 run을 autodrive·UI-KOBE·GUI-explorer 폴더에서 찾음. 표에 시스템 칸 추가.
   - 시스템별 평균(범위) 표, 비용($) 칸, `--since`(날짜 이후 run만), `--out`(md 저장) 추가. 지표 정의(M1~M8)는 그대로.
+- 12-23: UI-KOBE 어댑터와 run 폴더를 `UI-KOBE/ldplayer/`에서 `baselines/uikobe/`로 옮김. 라벨 CSV의 대표 이미지 경로만 바꾸고 `gt_id`는 그대로.
 
 CSV를 엑셀에서 직접 고친다면, 저장할 때 'CSV UTF-8(쉼표로 분리)'을 골라야 한글이 깨지지 않는다.

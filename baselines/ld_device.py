@@ -1,7 +1,7 @@
 """LDPlayer 쪽 입출력. SugarCrushSoda_GA(candy_soda_agent)의 창 올리기·캡처·탭·뒤로·화면 대기 코드를 그대로 씁니다.
 
 베이스라인을 autodrive와 같은 환경에서 비교하려고 복사하지 않고 import합니다(실행 스크립트가 sys.path에 넣고 .env를 읽은 뒤).
-UI-KOBE 어댑터(UI-KOBE/ldplayer/ld_device.py)와 같은 내용입니다.
+uikobe와 gui_explorer 어댑터가 함께 씁니다.
 좌표는 캡처 이미지 기준 비율(0~1)로 받습니다.
 """
 

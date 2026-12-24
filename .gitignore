@@ -11,3 +11,4 @@ Claude outputs/
 frames/
 baselines/*/runs/
 debugging outputs/
+output/

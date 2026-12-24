@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 from game_knowledge import (
     FALLBACK_ROLE,
     FALLBACK_SCREEN_TYPE,
+    KNOWLEDGE_OFF,
     MAX_BUTTON_LIMIT,
     map_role_ids,
     screen_type_ids,
@@ -18,8 +19,8 @@ from game_knowledge import (
 # 파일 순서대로 읽습니다(Literal[("a", "b")]는 Literal["a", "b"]와 같습니다).
 SurveyScreenType = Literal[screen_type_ids()]  # type: ignore[valid-type]
 # 조사 모델이 고를 수 있는 화면 역할. knowledge/map_knowledge.json의 모든 장르 노드 id + unknown
-# (프롬프트에는 지금 게임 장르의 역할만 나옵니다).
-SurveyScreenRole = Literal[map_role_ids()]  # type: ignore[valid-type]
+# (프롬프트에는 지금 게임 장르의 역할만 나옵니다). 화면 타입 지식을 뺀 실험에서는 목록도 알려 주지 않습니다.
+SurveyScreenRole = Literal[(FALLBACK_ROLE,) if "screen_types" in KNOWLEDGE_OFF else map_role_ids()]  # type: ignore[valid-type]
 
 # 모델이 프롬프트의 개수/길이 제한을 넘겨도 스키마로 강제하면 ValidationError로 응답 전체가 버려지므로, 실패 대신 아래 헬퍼로 조용히 잘라냅니다.
 

@@ -129,6 +129,7 @@
 | 기법 | 위치 | 설명 |
 | --- | --- | --- |
 | 계층 병합 (기본 → 장르 → 게임) | `_merge_layers`, `load_game_profile` | `_default` → 장르 → 게임 순서로 겹쳐 씀. 목록(`layout_hints`, `*_labels`, `home_screen_types`)은 순서를 지키며 이어 붙이고 중복 제거, `nav_bar`·`play_exit_hint`는 뒤의 값으로 덮어씀. `games.txt`에 없는 제목이면 `_default`만 씀 |
+| 지식 빼기 (ablation) | `without_knowledge`, `KNOWLEDGE_OFF` | 합친 프로필에서 종류별(`layout_hints`, `nav_bar`, `screen_types`)로 지식을 뺀 사본을 만듦. 쓰는 쪽 코드는 그대로고, 안전 규칙은 빼지 않음 |
 | 마지막 구분자로 나누기 | `load_games` | `"게임제목, 장르"`를 `rsplit(",", 1)`로 나눠 제목에 쉼표가 있어도 됨 |
 | 낱말 단위 연속 일치 (슬라이딩 윈도우) | `matches_any_label` | 라벨과 패턴을 낱말로 나눠, 패턴 길이만큼의 창을 한 칸씩 밀며 같은지 비교. '플레이'는 '지금 플레이'와 맞고 '플레이어'와는 안 맞음. 여러 낱말 패턴('레벨 종료')도 그대로 처리 |
 | 동적 스키마 | `schemas.SurveyScreenType` | `Literal[screen_type_ids()]`로 JSON 파일의 타입 id 목록을 응답 스키마의 허용 값으로 씀. 분류 기준을 바꿀 때 코드 대신 파일을 고침 |
@@ -169,7 +170,9 @@
 | --- | --- | --- |
 | 시각 프롬프팅 (격자 오버레이) | `image_utils.add_grid_overlay`, `tap_refine.build_grid_view` | 이미지 위에 표시를 그려 모델의 답을 유도하는 기법. 플레이는 보드에 빨간 격자와 행·열 번호를 그려 (행, 열)로 답하게 하고, 탭 재확인은 확대 화면에 체스판 격자를 그려 칸 이름으로 답하게 함(3장) |
 | Base64 data URL | `image_utils.image_to_data_url` | 이미지를 문자열로 바꾸는 인코딩. 디스크에 저장하지 않고 PNG를 바로 API에 보냄 |
-| 구조화 출력 | `llm_request.request_structured_vision` | 모델 응답을 정해진 JSON 스키마로 받는 기능. `client.responses.parse(text_format=Pydantic 모델)`을 호출하면 파싱된 객체가 반환됨. 요청마다 이미지 detail을 바꿀 수 있어 탭 재확인·나가기 찾기는 항상 `high` |
+| 회사별 설정 표 | `models.MODEL_SPECS`, `spec_for` | 모델 이름 앞부분(qwen, gemini, gpt)으로 키·주소·추론 설정·좌표 형식을 고름. 모두 `chat.completions` 하나로 불러 회사별 분기가 없음 |
+| 좌표 변환 | `models.to_pixels`, `from_pixels`, `survey.bboxes_to_pixels`, `tap_refine.resolve_location` | Qwen·Gemini는 0~1000 비율로 답하므로 프롬프트에 그 범위를 적고, 답을 받은 자리에서 바로 픽셀로 바꿈. 뒤 코드는 늘 픽셀만 봄 |
+| 구조화 출력 | `llm_request.request_structured_vision` | 모델 응답을 정해진 JSON 스키마로 받는 기능. Pydantic 모델에서 만든 스키마를 `response_format`으로 보내고 답을 다시 검증함. Qwen은 이미지가 있으면 스키마가 강제되지 않아 프롬프트에도 적음. 형식이 틀리면 한 번 더 묻고, 그래도 틀리면(`MalformedAnswer`) 그 스텝만 건너뜀. 요청마다 이미지 detail을 바꿀 수 있어 탭 재확인·나가기 찾기는 항상 `high` |
 | 모델 이원화 | `config.SURVEY_MODEL`, `TAP_MODEL` | 화면 전체 분류는 싼 모델(기본 gpt-4o-mini), 누를 버튼 하나의 위치 확인만 위치 인식이 나은 모델(기본 gpt-4.1-mini). 비용이 큰 모델을 꼭 필요한 곳에만 씀 |
 | Pydantic 스키마 검증 | `schemas.py` | 데이터 형식을 선언하고 자동 검증하는 라이브러리. `Literal`로 허용 값을 나열하고(화면 타입은 파일에서 읽음, 6장), `Field(ge=, le=)`로 범위를 제한하며, `@field_validator(mode="after")`로 너무 긴 값은 에러 대신 잘라냄 |
 | 지식·기록 주입 | `survey.analyze_survey_screen`, `agent._format_memory_context`, `survey._format_survey_context` | 조사 프롬프트에 게임 지식 블록(6장)을 넣고, 최근 실패 수나 조사 기록을 짧은 JSON으로 요약해 덧붙임 |
@@ -300,7 +303,7 @@
 
 | 기법 | 설명 |
 | --- | --- |
-| `unittest` | 파이썬 기본 테스트 프레임워크 (`make test`로 실행, README 기준 347개) |
+| `unittest` | 파이썬 기본 테스트 프레임워크 (`make test`로 실행, 12-24 기준 364개) |
 | `unittest.mock.patch`, `patch.object` | 설정값, API, 마우스·adb 호출을 가짜로 바꿔 네트워크나 실제 입력 없이 검증 |
 | 함수 인자로 의존성 주입 | `wait_for_settle(sleep=, clock=)`, `refine_tap_target(request=)`, `restart_game(sleep=)`처럼 시계·대기·API 요청을 인자로 받아, 테스트에서 실제로 기다리거나 API를 부르지 않고 시간 흐름과 응답을 재현 |
 | 고정 시드 난수 이미지 | `np.random.default_rng(시드)`로 매번 같은 가짜 화면·잡음을 만들어 HOG·공통 띠 검사를 재현 가능하게 함 |

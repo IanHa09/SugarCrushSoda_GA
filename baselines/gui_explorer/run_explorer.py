@@ -85,6 +85,19 @@ def main(argv=None) -> int:
     load_dotenv(agent_dir / ".env", override=True)
     model = "gpt-4o" if args.models == "paper" else SURVEY_MODEL
     os.environ.update({"OPENAI_API_MODEL": model, "TURN_ON_DEMO_MODE": "False", "LOW_RESOLUTION": "False"})
+    # 원본은 오류 응답에 재시도 횟수를 줄이지 않고 기다림만 늘려 잔액 부족이면 사실상 멈춥니다(12-17 09:04 run).
+    from llm_request import check_api
+    from models import connection, make_client
+
+    # 원본은 OPENAI_API_KEY·OPENAI_BASE_URL만 읽으므로, 모델 회사의 키와 주소를 그 이름으로 넣습니다.
+    api_problem = check_api(make_client(model), model)
+    server = connection(model)
+    os.environ["OPENAI_API_KEY"] = server["api_key"]
+    if server["base_url"]:
+        os.environ["OPENAI_BASE_URL"] = server["base_url"].rstrip("/")
+    if api_problem:
+        print(f"[GX] {api_problem}")
+        return 2
 
     taps = args.taps
     grid = tuple(int(n) for n in args.grid.lower().split("x"))
@@ -126,6 +139,7 @@ def main(argv=None) -> int:
                 "run": run_id,
                 "game": game.title,
                 "package": game.package,
+                "experiment": os.getenv("EXPERIMENT", ""),
                 "steps": recorder.steps,
                 "budget": args.steps,
                 "stop": stop,
