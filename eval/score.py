@@ -41,7 +41,7 @@ PRICES = {
     "gpt-4o-mini-2024-07-18": (0.15, 0.60),
     "gpt-4.1-mini": (0.40, 1.60),
     "text-embedding-3-small": (0.02, 0.0),
-    "qwen3.8-flash": (0.15, 0.47),
+    "qwen/qwen3.8-flash": (0.15, 0.47),
     "gpt-6.1-terra": (1.00, 5.00),
     "gemini-4-hydrogen": (1.50, 7.50),
 }

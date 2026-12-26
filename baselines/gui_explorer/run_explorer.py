@@ -87,7 +87,7 @@ def main(argv=None) -> int:
     os.environ.update({"OPENAI_API_MODEL": model, "TURN_ON_DEMO_MODE": "False", "LOW_RESOLUTION": "False"})
     # 원본은 오류 응답에 재시도 횟수를 줄이지 않고 기다림만 늘려 잔액 부족이면 사실상 멈춥니다(12-17 09:04 run).
     from llm_request import check_api
-    from models import connection, make_client
+    from models import connection, make_client, spec_for
 
     # 원본은 OPENAI_API_KEY·OPENAI_BASE_URL만 읽으므로, 모델 회사의 키와 주소를 그 이름으로 넣습니다.
     api_problem = check_api(make_client(model), model)
@@ -112,7 +112,7 @@ def main(argv=None) -> int:
     started = datetime.now().astimezone().isoformat()
     stop = "error"
     with mss.MSS() as sct:
-        ld = LdDevice(sct, allow_taps=taps)
+        ld = LdDevice(sct, allow_taps=taps, journeys=run_dir / "journeys.jsonl")
         device = ExplorerDevice(ld, ld._adb, recorder, package=game.package, grid=grid, dry_run=not taps)
         try:
             with explorer_hooks(em, _gx, device, recorder, profile=profile):
@@ -147,6 +147,7 @@ def main(argv=None) -> int:
                 "guard": profile is not None,
                 "blocked": recorder.blocked_steps,
                 "model": model,
+                "provider": spec_for(model).provider,
                 "grid": args.grid,
                 "same_screen": args.same_screen,
                 "explore": {"branching": BRANCHING, "task_steps": TASK_STEPS, "depth": DEPTH},

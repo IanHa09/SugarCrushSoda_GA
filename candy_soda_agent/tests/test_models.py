@@ -15,12 +15,12 @@ from pydantic import BaseModel
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from llm_request import request_structured_vision, usage_sink  # noqa: E402
-from models import connection, from_pixels, reasoning_args, to_pixels  # noqa: E402
+from models import connection, from_pixels, request_args, to_pixels  # noqa: E402
 from schemas import SurveyButtonCandidate, SurveyDecision, TapLocation  # noqa: E402
 from survey import analyze_survey_screen  # noqa: E402
 from tap_refine import find_exit_target, refine_tap_target  # noqa: E402
 
-QWEN, TERRA, HYDROGEN = "qwen3.8-flash", "gpt-6.1-terra", "gemini-4-hydrogen"
+QWEN, TERRA, HYDROGEN = "qwen/qwen3.8-flash", "gpt-6.1-terra", "gemini-4-hydrogen"
 
 
 class Answer(BaseModel):
@@ -56,24 +56,25 @@ def ask(client, model: str):
 
 class ModelSpecTests(unittest.TestCase):
     def test_each_vendor_gets_its_own_key_and_address(self) -> None:
-        keys = {"OPENAI_API_KEY": "o", "DASHSCOPE_API_KEY": "d", "GEMINI_API_KEY": "g", "DASHSCOPE_BASE_URL": ""}
+        keys = {"OPENAI_API_KEY": "o", "OPENROUTER_API_KEY": "r", "GEMINI_API_KEY": "g"}
         with patch.dict(os.environ, keys):
             self.assertEqual(connection(TERRA), {"api_key": "o", "base_url": None})
-            self.assertEqual(connection(QWEN)["api_key"], "d")
-            self.assertIn("dashscope-intl", connection(QWEN)["base_url"])
+            self.assertEqual(connection(QWEN), {"api_key": "r", "base_url": "https://openrouter.ai/api/v1"})
             self.assertEqual(connection(HYDROGEN)["api_key"], "g")
-        with patch.dict(os.environ, {**keys, "DASHSCOPE_BASE_URL": "https://my.example/v1"}):
-            self.assertEqual(connection(QWEN)["base_url"], "https://my.example/v1")
 
     def test_missing_key_names_the_variable(self) -> None:
-        with patch.dict(os.environ, {"DASHSCOPE_API_KEY": ""}), self.assertRaisesRegex(SystemExit, "DASHSCOPE_API_KEY"):
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": ""}), self.assertRaisesRegex(SystemExit, "OPENROUTER_API_KEY"):
             connection(QWEN)
 
     def test_reasoning_is_off_or_lowest(self) -> None:
-        self.assertEqual(reasoning_args(QWEN), {"reasoning_effort": "none"})
-        self.assertEqual(reasoning_args(TERRA), {"reasoning_effort": "none"})
-        self.assertEqual(reasoning_args(HYDROGEN), {"reasoning_effort": "low"})
-        self.assertEqual(reasoning_args("gpt-4o-mini"), {})
+        self.assertEqual(request_args(QWEN)["reasoning_effort"], "none")
+        self.assertEqual(request_args(TERRA), {"reasoning_effort": "none"})
+        self.assertEqual(request_args(HYDROGEN), {"reasoning_effort": "low"})
+        self.assertEqual(request_args("gpt-4o-mini"), {})
+
+    def test_only_qwen_is_pinned_to_one_provider(self) -> None:
+        only = {"only": ["alibaba/us-east-1"], "allow_fallbacks": False, "require_parameters": True}
+        self.assertEqual(request_args(QWEN)["extra_body"], {"provider": only})
 
     def test_only_relative_models_are_converted(self) -> None:
         self.assertEqual(to_pixels(QWEN, 500, 250, 1030, 1834), (515, 458.5))
@@ -83,12 +84,13 @@ class ModelSpecTests(unittest.TestCase):
 
 class RequestTests(unittest.TestCase):
     def test_schema_is_written_in_the_prompt_only_for_qwen(self) -> None:
-        qwen, terra = FakeClient('{"text": "a"}'), FakeClient('{"text": "a"}')
-        ask(qwen, QWEN)
-        ask(terra, TERRA)
-        self.assertIn("JSON", qwen.prompt())
-        self.assertIn('"text"', qwen.prompt())
-        self.assertEqual(terra.prompt(), "질문")
+        for model, schema_in_prompt in ((QWEN, True), (TERRA, False), (HYDROGEN, False)):
+            client = FakeClient('{"text": "a"}')
+            ask(client, model)
+            with self.subTest(model=model):
+                self.assertEqual(client.requests[0]["response_format"]["type"], "json_object" if schema_in_prompt else "json_schema")
+                self.assertEqual('"text"' in client.prompt() and "JSON" in client.prompt(), schema_in_prompt)
+                self.assertEqual(client.prompt() == "질문", not schema_in_prompt)
 
     def test_malformed_answer_is_asked_once_more_and_both_calls_are_logged(self) -> None:
         client, usage = FakeClient('{"text": "잘린', '{"text": "ok"}'), []

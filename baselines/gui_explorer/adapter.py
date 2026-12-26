@@ -10,7 +10,7 @@ GUI-explorer 파일은 고치지 않습니다. auto_exploration()이 도는 동�
                              막은 행동은 예외를 내서 원본의 '실행 실패' 처리로 넘기고, 이력에 사실대로 적음
   - retrieval_batch_api, Ranker  지식 검색은 빈 결과(이 게임 지식이 아직 없음 → 임베딩·검색 서버 불필요)
   - get_apk                  LDPlayer adb로 APK를 받음(액티비티 목록은 작업 생성 프롬프트에 들어감)
-  - requests.post            추론 설정(reasoning_effort)을 더하고, LLM 호출 사용량을 llm_usage.jsonl로
+  - requests.post            추론 설정·제공사(models.request_args)를 더하고, LLM 호출 사용량을 llm_usage.jsonl로
 이 모듈은 SugarCrushSoda_GA의 navigation.screen_index와 models만 import합니다(기기 쪽은 baselines/ld_device.py).
 """
 
@@ -28,7 +28,7 @@ import cv2
 import requests
 from PIL import Image
 
-from models import reasoning_args
+from models import request_args
 from navigation.screen_index import ScreenIndex
 
 # 실제로 기기를 움직이는 행동. 나머지(status, answer, open_app, wait 등)는 누르지 않고 기록만 합니다.
@@ -393,8 +393,10 @@ def explorer_hooks(em, gx, device: ExplorerDevice, recorder: Recorder, *, profil
 
     def posted(url, *args, **kwargs):
         payload = kwargs.get("json") or {}
-        if "messages" in payload:  # 추론 설정을 autodrive와 같게(gpt-4o는 붙는 것이 없음)
-            kwargs["json"] = {**reasoning_args(payload.get("model", "")), **payload}
+        if "messages" in payload:  # 추론 설정과 제공사를 autodrive와 같게(gpt-4o는 붙는 것이 없음)
+            extra = request_args(payload.get("model", ""))
+            # extra_body는 OpenAI SDK가 요청 맨 바깥에 펼쳐 주는 인자라, 직접 보낼 때는 여기서 폅니다.
+            kwargs["json"] = {**extra.pop("extra_body", {}), **extra, **payload}
         started = time.perf_counter()
         response = post(url, *args, **kwargs)
         if str(url).endswith("/chat/completions"):

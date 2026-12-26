@@ -37,6 +37,22 @@ class MissRetryTests(AutodriveHarness):
         self.assertEqual(mocks["tapped"], ["메시지함", "메시지함"])
         self.assertEqual([call.kwargs["full_only"] for call in refine.call_args_list], [False, True])
 
+    def test_a_skipped_send_button_is_not_chosen_forever(self) -> None:
+        """발송 버튼은 클릭만 빠져 화면이 그대로입니다. 화면이 안 바뀌는 다른 버튼과 똑같이 재시도하고 끝납니다."""
+        logged = []
+        home = SurveyDecision(screen_type="home", button_candidates=[_button("예"), _button("메시지함")])
+        mocks = self._run(
+            captures=[_bundle(0)] * 30,
+            decisions=[home],
+            max_steps=30,
+            extra_patches=(
+                ("navigation.graph.GraphStore.log", lambda store, record: logged.append(record)),
+                ("navigation.navigator.take_send_blocked", lambda: len(logged) < 2),
+            ),
+        )
+        self.assertEqual(mocks["tapped"], ["예", "예", "메시지함", "메시지함"] * 2)
+        self.assertEqual([r.get("send_blocked", False) for r in logged[:3]], [True, True, False])
+
 
 class SurveyButtonCountTests(AutodriveHarness):
     def _run_once(self, button_count: int):

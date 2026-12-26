@@ -5,6 +5,7 @@ UI-KOBE 파일(ui_kobe/)은 고치지 않습니다. explore()가 도는 동안�
   - plan_next_action     예산 확인, 지시문 기록, 안전 규칙(막으면 행동 모델을 부르지 않음),
                          이 화면에서 막은 지시를 탐색 기록에 '실행 안 됨'으로 덧붙임
   - predict_next_action  막은 지시는 'blocked' 행동으로 바꾸고, wait도 한 스텝으로 기록
+  - _parse_agent_response  원래 코드가 못 읽은 행동 답만 다시 읽음(reread_action)
   - _tool_call_to_aitk   GPT 계열 좌표(축소 이미지의 픽셀)를 UI-KOBE가 기대하는 0~1000으로 변환
   - identify_state, merge_nodes, navigate_to_node  스텝마다 어느 노드였는지, 경로 재생 중인지
   - token_tracker.record LLM 호출 사용량을 llm_usage.jsonl로
@@ -74,12 +75,14 @@ class Recorder:
         self.session_id = run_dir.name
         self.steps = 0
         self.blocked_steps = 0
+        self.reread_steps = 0
         self.frames = 0
         self.node: str | None = None  # 지금 화면의 노드(UI-KOBE가 마지막으로 판정한 것)
         self.frame: str | None = None  # 지금 화면 캡처(run 폴더 기준 경로)
         self.blind = False  # 경로 재생 중: 화면을 보지 않고 누름
         self.instruction = ""  # 이번 행동을 정한 지시문
         self.blocked: str | None = None  # 안전 규칙이 막은 이유
+        self.reread = False  # 이번 행동은 UI-KOBE가 못 읽은 답을 다시 읽은 것
         self.merged: dict[str, str] = {}  # UI-KOBE가 합친 노드: 없어진 키 -> 남은 키
         self.seconds: float | None = None  # 마지막 API 호출에 걸린 시간
         (run_dir / "frames").mkdir(parents=True, exist_ok=True)
@@ -114,8 +117,11 @@ class Recorder:
         if self.blocked:
             line["blocked"] = self.blocked
             self.blocked_steps += 1
+        if self.reread:
+            line["reread"] = True
+            self.reread_steps += 1
         _append(self.run_dir / "journeys.jsonl", line)
-        self.instruction, self.blocked = "", None
+        self.instruction, self.blocked, self.reread = "", None, False
 
     def usage(self, call_type: str, model: str, usage) -> None:
         _append(self.run_dir / "llm_usage.jsonl", {
@@ -291,17 +297,50 @@ def pixel_to_norm(args: dict, screen_w: int, screen_h: int, max_pixels: int) -> 
     return converted
 
 
+# UI-KOBE의 계획 프롬프트에는 "앱이 영어가 아니면 곧바로 영어로 되돌려라"는 규칙이 있어, 한국어 게임에서 언어 설정을 찾느라
+# 스텝을 씁니다(12-26 캔디 시험: 10스텝 중 3번). 모든 게임의 앱 이름 줄 아래에 이 문장을 더합니다.
+KOREAN_APP = "This app's original language is Korean, so do not change its language.\n"
+_PARAMETER = re.compile(r"<parameter=(\w+)>\s*(.*?)\s*</parameter>", re.DOTALL)
+
+
+def reread_action(text: str) -> dict | None:
+    """UI-KOBE가 읽지 못한 행동 답에서 행동을 모델이 쓴 그대로 꺼냅니다. 행동이 없거나 둘 이상이면 None.
+
+    Qwen 3.8은 <tool_call>을 두 번 쓰거나 빠뜨리고, <parameter=action> 모양으로도 답합니다(12-26: 17번 중 9번)."""
+    found, start = [], text.find("{")
+    while start != -1:
+        try:
+            value, end = json.JSONDecoder().raw_decode(text, start)
+        except json.JSONDecodeError:
+            end = start + 1
+        else:
+            value = value.get("arguments", value)
+            if isinstance(value, dict) and "action" in value:
+                found.append(value)
+        start = text.find("{", end)
+    parameters = _PARAMETER.findall(text)
+    if any(name == "action" for name, _ in parameters):
+        try:
+            found.append({name: value if name in ("action", "text") or value[:1] not in "[0123456789" else json.loads(value)
+                          for name, value in parameters})
+        except json.JSONDecodeError:
+            return None
+    actions = len(re.findall(r"""["=]action["']?\s*[:>]""", text))
+    return found[0] if len(found) == actions == 1 else None
+
+
 @contextmanager
 def kobe_hooks(kobe, recorder: Recorder, *, profile=None, coords: str = "norm1000", shim: AdbShim | None = None,
                chat_args=lambda model: {}):
     """explore()가 도는 동안만 UI-KOBE 함수를 감쌉니다. profile이 None이면 안전 규칙을 끕니다.
 
-    chat_args: 모델 이름을 받아 LLM 요청에 더할 인자를 돌려주는 함수(추론 설정)."""
+    chat_args: 모델 이름을 받아 LLM 요청에 더할 인자를 돌려주는 함수(추론 설정, 제공사)."""
     import ui_kobe.kobe as kobe_module
     import ui_kobe.utils.vlm_utils as vlm
 
     plan, predict = kobe_module.plan_next_action, kobe_module.predict_next_action
     to_aitk, record = vlm._tool_call_to_aitk, vlm.token_tracker.record
+    parse = vlm._parse_agent_response
     identify, merge, navigate = kobe.graph.identify_state, kobe.graph.merge_nodes, kobe.navigate_to_node
     make_id, describe_id = kobe.graph._make_node_id, kobe.graph._sanitize_description_for_node_id
 
@@ -327,10 +366,18 @@ def kobe_hooks(kobe, recorder: Recorder, *, profile=None, coords: str = "norm100
         if recorder.blocked:
             print(f"[GUARD] {recorder.blocked}: {recorder.instruction}")
             return {"action": "blocked"}, f"blocked: {recorder.instruction}"
+        recorder.reread = False
         action, history = predict(*args, **kwargs)
         if action.get("action") == "wait":  # UI-KOBE는 exe_action 없이 다시 보므로 여기서 한 스텝으로 남깁니다.
             recorder.log_step(action, executed=False, strategy="wait")
         return action, history
+
+    def parsed(resp):
+        args, thought, description = parse(resp)
+        if args is None:  # 원래 코드는 이때 아무것도 누르지 않고 기다립니다. 읽히는 답은 건드리지 않습니다.
+            args = reread_action(resp.choices[0].message.content or "")
+            recorder.reread = args is not None
+        return args, thought, description
 
     def converted(args, screen_w=1080, screen_h=1920):
         return to_aitk(pixel_to_norm(args, screen_w, screen_h, vlm.MAX_PIXELS), screen_w, screen_h)
@@ -374,6 +421,9 @@ def kobe_hooks(kobe, recorder: Recorder, *, profile=None, coords: str = "norm100
         (kobe_module, "plan_next_action", planned),
         (kobe_module, "predict_next_action", predicted),
         (vlm.token_tracker, "record", recorded),
+        (vlm, "_parse_agent_response", parsed),
+        (vlm, "NEXT_ACTION_PLAN_PROMPT",
+         vlm.NEXT_ACTION_PLAN_PROMPT.replace("App name: {app_name}\n", "App name: {app_name}\n" + KOREAN_APP, 1)),
         (kobe.graph, "identify_state", identified),
         (kobe.graph, "merge_nodes", merged),
         (kobe, "navigate_to_node", navigated),

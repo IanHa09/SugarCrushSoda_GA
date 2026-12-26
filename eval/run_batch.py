@@ -24,13 +24,16 @@ ROOT = Path(__file__).resolve().parents[1]
 AGENT_DIR = ROOT / "candy_soda_agent"
 sys.path[:0] = [str(AGENT_DIR), str(ROOT / "eval")]
 
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 
 from game_knowledge import GameEntry, load_games  # noqa: E402
 from models import connection  # noqa: E402
+from navigation.screen_index import ScreenIndex  # noqa: E402
 from score import SYSTEMS  # noqa: E402
 
-QWEN, TERRA, HYDROGEN = "qwen3.8-flash", "gpt-6.1-terra", "gemini-4-hydrogen"
+QWEN, TERRA, HYDROGEN = "qwen/qwen3.8-flash", "gpt-6.1-terra", "gemini-4-hydrogen"
 # 이 이유로 끝난 run은 끝난 것으로 세지 않고 다음에 다시 돌립니다.
 FAILED_STOPS = {"error", "cancelled", "blocked", "apk_error"}
 MAX_FAILURES_IN_A_ROW = 2  # 잔액 부족·창 문제처럼 계속 실패할 상황이면 멈춥니다
@@ -39,9 +42,17 @@ GAME_LOAD_WAIT = 40  # 게임이 홈 화면까지 뜰 때까지(초)
 # 캡처 영역(config.py의 WINDOW_OFFSET)을 맞춘 창 상태: 서브 모니터에서 '최대화'(왼쪽, 위, 너비, 높이).
 # F11 전체화면은 제목 줄이 없어 캡처가 어긋나므로 받지 않습니다.
 GAME_WINDOW_PLACE = (2553, -494, 1095, 1887)
+# 게임 안 링크로 열리면 로그인된 계정 화면까지 갈 수 있어 run 동안 멈춰 두는 앱(게임 안 웹 화면은 그대로 됩니다).
+CHROME = "com.android.chrome"
 # 켜면 '화면을 터치해주세요!'에서 멈추는 게임: 홈으로 보내려고 한 번 누를 곳(에뮬레이터 화면 900x1600 좌표).
 START_TAP = {"anipang_2": (450, 1303)}
 START_TAP_WAIT = 15  # 누른 뒤 홈이 뜰 때까지(초)
+# 날짜가 바뀌면 홈 위에 안내 창을 띄우는 게임: eval/start_screens/<게임>/<이름>.jpg와 닮은 창만 여기를 눌러 닫습니다.
+# 이 표에 없는 창(구매·약관 등)은 누르지 않고 사람을 기다립니다. home.jpg가 홈 화면입니다.
+START_SCREENS = ROOT / "eval" / "start_screens"
+POPUP_CLOSE = {"anipang_2": {"attendance": (450, 1308), "update": (768, 384), "notice": (804, 146)}}  # 확인, X, X
+SAME_SCREEN = 0.1  # HOG 거리. 홈끼리는 0.03 이하, 다른 화면과는 0.18 이상이었습니다
+MAX_POPUPS = 6  # 이보다 많이 닫아야 하면 사람을 기다립니다
 MAXIMIZE_TRIES = 3  # 창이 어긋나 있으면 먼저 이만큼 직접 최대화해 봅니다
 STEADY_CHECKS = 5  # 창이 이만큼 이어서(약 1초 간격) 맞아야 시작합니다
 
@@ -114,6 +125,13 @@ def ldconsole(action: str, *args: str) -> str:
 def adb(*args: str) -> str:
     serial = os.getenv("ADB_SERIAL", "")
     return _run(os.environ["ADB_PATH"], *(["-s", serial] if serial else []), *args)
+
+
+def screenshot() -> np.ndarray:
+    serial = os.getenv("ADB_SERIAL", "")
+    command = [os.environ["ADB_PATH"], *(["-s", serial] if serial else []), "exec-out", "screencap", "-p"]
+    png = subprocess.run(command, capture_output=True, timeout=60).stdout
+    return cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
 
 
 def wait_until(ready, what: str) -> None:
@@ -234,11 +252,46 @@ def restore_ldplayer(backup: Path) -> None:
     wait_until(game_window, "LDPlayer 창이 보이지 않습니다.")
 
 
+def suspend_chrome() -> None:
+    """크롬을 멈춥니다. 백업을 복원하면 풀리므로 run마다 합니다. 되돌리기: adb shell pm unsuspend com.android.chrome"""
+    adb("shell", "pm", "suspend", CHROME)
+    if "suspended=true" not in adb("shell", "dumpsys", "package", CHROME):
+        raise SystemExit("[BATCH] 크롬을 멈추지 못해 시작하지 않습니다.")
+    print("[BATCH] 크롬 멈춤 확인됨", flush=True)
+
+
+def reach_home(slug: str) -> None:
+    """홈이 이어서 보일 때까지 아는 안내 창만 닫습니다. 모르는 화면이면 소리를 내고 사람을 기다립니다."""
+    import winsound
+
+    close = POPUP_CLOSE[slug]
+    index = ScreenIndex.build(["home", *close], lambda name: cv2.imread(str(START_SCREENS / slug / f"{name}.jpg")))
+    home, unknown, closed = 0, 0, 0
+    while home < STEADY_CHECKS:
+        name, distance = index.nearest(screenshot())
+        if distance > SAME_SCREEN:
+            name = None
+        home = home + 1 if name == "home" else 0
+        if name in close and closed < MAX_POPUPS:
+            print(f"[BATCH] 안내 창 닫기: {name}", flush=True)
+            adb("shell", "input", "tap", *map(str, close[name]))
+            closed, unknown = closed + 1, 0
+            time.sleep(2)
+        elif name != "home":
+            unknown += 1
+            if unknown == 2 * STEADY_CHECKS:  # 창이 열리는 중일 수 있어 조금 지켜본 뒤 알립니다
+                print("[BATCH] 창 기다림: 게임이 홈 화면이 아닙니다. 직접 홈으로 보내 주시면 자동으로 시작합니다.", flush=True)
+                winsound.Beep(880, 700)
+        time.sleep(1)
+    print("[BATCH] 홈 확인됨", flush=True)
+
+
 def prepare(game: GameEntry, backup: Path | None) -> None:
-    """run을 시작할 상태로: (백업 복원 → 창 기다림) → 게임을 껐다 켬 → 홈 화면이 뜰 때까지 대기 → (창 다시 확인)."""
+    """run을 시작할 상태로: (백업 복원 → 창 기다림) → 크롬 멈춤 → 게임을 껐다 켬 → 홈 화면이 뜰 때까지 대기 → (창 다시 확인) → (안내 창 닫기)."""
     if backup:
         restore_ldplayer(backup)
         wait_for_window()
+    suspend_chrome()
     adb("shell", "am", "force-stop", game.package)
     ldconsole("runapp", "--packagename", game.package)
     time.sleep(GAME_LOAD_WAIT)
@@ -248,6 +301,8 @@ def prepare(game: GameEntry, backup: Path | None) -> None:
     if backup:
         park_mouse()  # 떠 있던 팝업은 wait_for_window가 확인하는 약 5초 동안 사라집니다
         wait_for_window()
+    if game.slug in POPUP_CLOSE:
+        reach_home(game.slug)
 
 
 # -- 실행 ----------------------------------------------------------------------

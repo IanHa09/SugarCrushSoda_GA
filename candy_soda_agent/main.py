@@ -60,6 +60,7 @@ def _write_run_json(stop: str, steps: int, budget: int) -> None:
         "budget": budget,
         "stop": stop,
         "models": {"survey": SURVEY_MODEL, "tap": TAP_MODEL},
+        "provider": spec_for(SURVEY_MODEL).provider,
         "knowledge_off": sorted(KNOWLEDGE_OFF),
     }
     RUN_DIR.mkdir(parents=True, exist_ok=True)

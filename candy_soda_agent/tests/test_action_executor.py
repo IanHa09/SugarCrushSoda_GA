@@ -14,12 +14,15 @@ PACKAGE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACKAGE_DIR))
 
 from action_executor import (
+    SEND_BUTTONS,
     _activate_windows,
+    _send_image,
     active_application_name,
     activate_application,
     ensure_game_fills,
     execute_button_tap,
     execute_decision,
+    take_send_blocked,
 )
 from capture_modes import _capture_game
 from schemas import AgentDecision
@@ -183,6 +186,7 @@ class ActionExecutorTests(unittest.TestCase):
                 self.subTest(title=title),
                 patch("action_executor.active_application_name", return_value="LDPlayer"),
                 patch("ctypes.WinDLL", return_value=user32),
+                patch("action_executor.is_sending", return_value=False),
                 patch("pyautogui.moveTo"),
                 patch("pyautogui.click") as click,
             ):
@@ -213,6 +217,7 @@ class ActionExecutorTests(unittest.TestCase):
                 self.subTest(after=after),
                 patch("ctypes.WinDLL", return_value=user32),
                 patch("action_executor.activate_application") as activate,
+                patch("action_executor.is_sending", return_value=False),
                 patch("pyautogui.moveTo"),
                 patch("pyautogui.click") as click,
             ):
@@ -225,6 +230,48 @@ class ActionExecutorTests(unittest.TestCase):
                         tap()
                 activate.assert_called_once_with("LDPlayer")
                 self.assertEqual(click.call_count, clicks)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows 전용")
+    def test_buttons_that_can_message_real_people_are_never_clicked(self) -> None:
+        """발송 창의 '예', '카카오 친구초대', 친구 목록의 모르는 오른쪽 버튼만 막고 나머지는 그대로 누릅니다."""
+
+        import cv2
+        import numpy as np
+
+        region = {"left": 0, "top": 0, "width": 1030, "height": 1834}
+        blank = np.zeros((1834, 1030, 3), np.uint8)
+        screens = {}
+        for key, (left, top, right, bottom), _ in SEND_BUTTONS:
+            screens[key] = blank.copy()
+            screens[key][round(top * 1834):round(bottom * 1834), round(left * 1030):round(right * 1030)] = _send_image(key)
+        friends = screens["kakao_friends"]
+        # 둘째 줄(y=0.63)에만 '깨우기'가 있는 목록. 450x800에서 자른 글자를 화면 크기로 되돌려 붙입니다.
+        word = cv2.resize(_send_image("kakao_wake"), (119, 50))
+        friends[1155:1205, 829:948] = word
+        for name, screen, x, y, clicks in (
+            ("예", screens["kakao_send"], 0.66, 0.6, 0),
+            ("아니요", screens["kakao_send"], 0.34, 0.6, 1),
+            ("다른 화면", blank, 0.66, 0.6, 1),
+            ("카카오 친구초대", screens["kakao_invite"], 0.5, 0.89, 0),
+            ("초대 화면 닫기", screens["kakao_invite"], 0.93, 0.1, 1),
+            ("깨우기", friends, 0.86, 0.63, 1),
+            ("깨우기가 아닌 버튼", friends, 0.86, 0.77, 0),
+            ("친구 목록 탭", friends, 0.75, 0.165, 1),
+        ):
+            button = SimpleNamespace(center=SimpleNamespace(x=x, y=y), label=name, role="structure")
+            with (
+                self.subTest(name=name),
+                patch("action_executor._ensure_game_window_active"),
+                patch("action_executor.ensure_game_window_at"),
+                patch("mss.MSS"),
+                patch("capture.capture_bgr", return_value=screen),
+                patch("pyautogui.moveTo"),
+                patch("pyautogui.click") as click,
+            ):
+                tap = partial(execute_button_tap, button, region, dry_run=False, allow_taps=True)
+                self.assertTrue(tap())  # 막아도 누른 것으로 돌려줘 run이 이어집니다
+                self.assertEqual(click.call_count, clicks)
+                self.assertEqual(take_send_blocked(), not clicks)
 
     @unittest.skipUnless(sys.platform == "win32", "Windows 전용")
     def test_raising_a_refused_window_never_changes_its_size(self) -> None:

@@ -170,9 +170,9 @@
 | --- | --- | --- |
 | 시각 프롬프팅 (격자 오버레이) | `image_utils.add_grid_overlay`, `tap_refine.build_grid_view` | 이미지 위에 표시를 그려 모델의 답을 유도하는 기법. 플레이는 보드에 빨간 격자와 행·열 번호를 그려 (행, 열)로 답하게 하고, 탭 재확인은 확대 화면에 체스판 격자를 그려 칸 이름으로 답하게 함(3장) |
 | Base64 data URL | `image_utils.image_to_data_url` | 이미지를 문자열로 바꾸는 인코딩. 디스크에 저장하지 않고 PNG를 바로 API에 보냄 |
-| 회사별 설정 표 | `models.MODEL_SPECS`, `spec_for` | 모델 이름 앞부분(qwen, gemini, gpt)으로 키·주소·추론 설정·좌표 형식을 고름. 모두 `chat.completions` 하나로 불러 회사별 분기가 없음 |
+| 회사별 설정 표 | `models.MODEL_SPECS`, `spec_for` | 모델 이름 앞부분(qwen, gemini, gpt)으로 키·주소·추론 설정·제공사·좌표 형식을 고름. 모두 `chat.completions` 하나로 불러 회사별 분기가 없음 |
 | 좌표 변환 | `models.to_pixels`, `from_pixels`, `survey.bboxes_to_pixels`, `tap_refine.resolve_location` | Qwen·Gemini는 0~1000 비율로 답하므로 프롬프트에 그 범위를 적고, 답을 받은 자리에서 바로 픽셀로 바꿈. 뒤 코드는 늘 픽셀만 봄 |
-| 구조화 출력 | `llm_request.request_structured_vision` | 모델 응답을 정해진 JSON 스키마로 받는 기능. Pydantic 모델에서 만든 스키마를 `response_format`으로 보내고 답을 다시 검증함. Qwen은 이미지가 있으면 스키마가 강제되지 않아 프롬프트에도 적음. 형식이 틀리면 한 번 더 묻고, 그래도 틀리면(`MalformedAnswer`) 그 스텝만 건너뜀. 요청마다 이미지 detail을 바꿀 수 있어 탭 재확인·나가기 찾기는 항상 `high` |
+| 구조화 출력 | `llm_request.request_structured_vision` | 모델 응답을 정해진 JSON 스키마로 받는 기능. Pydantic 모델에서 만든 스키마를 `response_format`으로 보내고 답을 다시 검증함. Qwen은 스키마를 강제하면 빈 답(`[]`)이 잦아 `json_object`로 받고 스키마는 프롬프트에 적음. 형식이 틀리면 한 번 더 묻고, 그래도 틀리면(`MalformedAnswer`) 그 스텝만 건너뜀. 요청마다 이미지 detail을 바꿀 수 있어 탭 재확인·나가기 찾기는 항상 `high` |
 | 모델 이원화 | `config.SURVEY_MODEL`, `TAP_MODEL` | 화면 전체 분류는 싼 모델(기본 gpt-4o-mini), 누를 버튼 하나의 위치 확인만 위치 인식이 나은 모델(기본 gpt-4.1-mini). 비용이 큰 모델을 꼭 필요한 곳에만 씀 |
 | Pydantic 스키마 검증 | `schemas.py` | 데이터 형식을 선언하고 자동 검증하는 라이브러리. `Literal`로 허용 값을 나열하고(화면 타입은 파일에서 읽음, 6장), `Field(ge=, le=)`로 범위를 제한하며, `@field_validator(mode="after")`로 너무 긴 값은 에러 대신 잘라냄 |
 | 지식·기록 주입 | `survey.analyze_survey_screen`, `agent._format_memory_context`, `survey._format_survey_context` | 조사 프롬프트에 게임 지식 블록(6장)을 넣고, 최근 실패 수나 조사 기록을 짧은 JSON으로 요약해 덧붙임 |

@@ -91,7 +91,7 @@ def main(argv=None) -> int:
     from game_knowledge import load_game_profile
     from ui_kobe.kobe import Kobe
     from llm_request import check_api
-    from models import reasoning_args, spec_for
+    from models import request_args, spec_for
     from ui_kobe.utils import make_client, resolve_env
 
     from adapter import AdbShim, BudgetExhausted, KobeController, Recorder, kobe_hooks, node_key
@@ -137,7 +137,7 @@ def main(argv=None) -> int:
     started = datetime.now().astimezone().isoformat()
     stop = "error"
     with mss.MSS() as sct:
-        device = LdDevice(sct, allow_taps=taps)
+        device = LdDevice(sct, allow_taps=taps, journeys=run_dir / "journeys.jsonl")
         controller = KobeController(device, recorder, dry_run=not taps)
         kobe = Kobe(
             controller,
@@ -155,8 +155,8 @@ def main(argv=None) -> int:
             getattr(kobe, f"{role}_client").max_retries = OPENAI_MAX_RETRIES
         shim = AdbShim(device.adb_command, recorder, dry_run=not taps, launch=device.launch)
         try:
-            # 추론 설정도 autodrive와 같게 보냅니다. paper는 원본 요청 그대로 둡니다.
-            chat_args = reasoning_args if args.models == "autodrive" else lambda model: {}
+            # 추론 설정과 제공사도 autodrive와 같게 보냅니다. paper는 원본 요청 그대로 둡니다.
+            chat_args = request_args if args.models == "autodrive" else lambda model: {}
             with kobe_hooks(kobe, recorder, profile=profile, coords=coords, shim=shim, chat_args=chat_args):
                 kobe.explore(max_steps=args.steps * 10)
             stop = "finished"
@@ -178,7 +178,9 @@ def main(argv=None) -> int:
                 "taps": taps,
                 "guard": profile is not None,
                 "blocked": recorder.blocked_steps,
+                "reread": recorder.reread_steps,
                 "models": models,
+                "provider": spec_for(models["action"] or "").provider,
                 "coords": coords,
                 "similarity_threshold": SIMILARITY_THRESHOLD,
                 "started": started,

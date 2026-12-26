@@ -64,6 +64,7 @@ from action_executor import (
     execute_back_key,
     execute_button_tap,
     restart_game,
+    take_send_blocked,
 )
 from capture import capture_bgr
 from capture_modes import capture_bundle
@@ -1248,6 +1249,7 @@ def _run_autodrive_step(
                 else None
             ),
             "frame": frame,
+            **({"send_blocked": True} if take_send_blocked() else {}),
         })
 
     def record_without_tap(outcome: str, **extra) -> None:

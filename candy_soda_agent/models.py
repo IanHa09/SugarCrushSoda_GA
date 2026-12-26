@@ -19,17 +19,17 @@ MAX_RETRIES = 8
 class ModelSpec:
     key_env: str
     base_url: str | None = None  # None이면 OpenAI
-    base_url_env: str = ""  # 이 환경변수가 있으면 base_url 대신 씁니다
     reasoning: str | None = None  # reasoning_effort. None이면 보내지 않습니다
     relative_coords: bool = False  # 좌표를 픽셀이 아니라 0~1000 비율로 답하는 모델
-    schema_in_prompt: bool = False  # 이미지가 있으면 JSON 스키마가 강제되지 않아 프롬프트에도 적습니다
+    schema_in_prompt: bool = False  # json_schema를 쓰면 빈 답([])이 잦아, json_object로 받고 스키마는 프롬프트에 적습니다
+    provider: str = ""  # OpenRouter에서 이 제공사로만 보냅니다(제공사마다 양자화가 달라질 수 있음)
 
 
 # 모델 이름의 앞부분 -> 설정. 위에서부터 처음 맞는 것을 씁니다.
 MODEL_SPECS = {
     "qwen": ModelSpec(
-        "DASHSCOPE_API_KEY", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_BASE_URL",
-        reasoning="none", relative_coords=True, schema_in_prompt=True,
+        "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1",
+        reasoning="none", relative_coords=True, schema_in_prompt=True, provider="alibaba/us-east-1",
     ),
     "gemini": ModelSpec(
         "GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/",
@@ -52,17 +52,21 @@ def connection(model: str) -> dict[str, str | None]:
     api_key = os.getenv(spec.key_env)
     if not api_key:
         raise SystemExit(f"[API] {model}을(를) 쓰려면 .env에 {spec.key_env}가 필요합니다.")
-    return {"api_key": api_key, "base_url": os.getenv(spec.base_url_env) or spec.base_url}
+    return {"api_key": api_key, "base_url": spec.base_url}
 
 
 def make_client(model: str) -> OpenAI:
     return OpenAI(**connection(model), max_retries=MAX_RETRIES)
 
 
-def reasoning_args(model: str) -> dict[str, str]:
-    """chat.completions 요청에 더할 추론 설정."""
-    effort = spec_for(model).reasoning
-    return {"reasoning_effort": effort} if effort else {}
+def request_args(model: str) -> dict:
+    """chat.completions 요청에 더할 추론 설정과 제공사 고정(OpenAI SDK 인자 형식)."""
+    spec = spec_for(model)
+    args: dict = {"reasoning_effort": spec.reasoning} if spec.reasoning else {}
+    if spec.provider:
+        only = {"only": [spec.provider], "allow_fallbacks": False, "require_parameters": True}
+        args["extra_body"] = {"provider": only}
+    return args
 
 
 # -- 좌표 ----------------------------------------------------------------------

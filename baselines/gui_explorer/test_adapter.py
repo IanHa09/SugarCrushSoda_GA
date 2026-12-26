@@ -133,11 +133,12 @@ class FakeLlm:
         self.actions = list(actions)
         self.calls = 0
         self.action_prompts: list[str] = []
-        self.efforts: set = set()  # 요청에 붙은 reasoning_effort
+        self.settings: set = set()  # 요청에 붙은 (reasoning_effort, 제공사)
 
     def __call__(self, url, *args, json=None, **kwargs):
         self.calls += 1
-        self.efforts.add(json.get("reasoning_effort"))
+        assert "extra_body" not in json  # OpenAI SDK 전용 인자라 그대로 보내면 안 됩니다
+        self.settings.add((json.get("reasoning_effort"), *json.get("provider", {}).get("only", [])))
         content = json["messages"][0]["content"]
         text = content if isinstance(content, str) else next(c["text"] for c in content if c["type"] == "text")
         if "practical user tasks" in text:
@@ -258,10 +259,10 @@ class ExplorationTest(unittest.TestCase):
         return ld, recorder, steps, usage, stop
 
     def test_reasoning_setting_matches_autodrive(self):
-        for model, effort in (("gpt-4o", None), ("qwen3.8-flash", "none")):
+        for model, settings in (("gpt-4o", (None,)), ("qwen/qwen3.8-flash", ("none", "alibaba/us-east-1"))):
             with patch.dict(os.environ, {"OPENAI_API_MODEL": model}):
                 self.explore([], budget=3)
-            self.assertEqual(self.llm.efforts, {effort})
+            self.assertEqual(self.llm.settings, {settings})
 
     def test_grid_number_is_drawn_at_cell_center(self):
         image = np.zeros((200, 100, 3), np.uint8)

@@ -31,8 +31,8 @@ import ui_kobe.kobe as kobe_module
 import ui_kobe.utils.graph_manager as graph_module
 import ui_kobe.utils.vlm_utils as vlm
 from adapter import (
-    AdbShim, BudgetExhausted, KobeController, Recorder, WINDOWS_BAD, blocked_note, blocked_reason, kobe_hooks, node_key,
-    pixel_to_norm,
+    KOREAN_APP, AdbShim, BudgetExhausted, KobeController, Recorder, WINDOWS_BAD, blocked_note, blocked_reason, kobe_hooks, node_key,
+    pixel_to_norm, reread_action,
 )
 from ui_kobe.kobe import Kobe
 
@@ -339,6 +339,39 @@ class LdDeviceTests(unittest.TestCase):
         down.assert_not_called()
         drag.assert_not_called()
 
+    def test_send_button_is_skipped_and_marked_without_stopping(self) -> None:
+        """발송 버튼은 클릭만 빼고 계속하며, 그 스텝의 줄에만 표시합니다. 두 베이스라인이 함께 씁니다."""
+        os.environ.setdefault("RUN_ID", "ui_kobe_test")
+        import ld_device
+
+        with tempfile.TemporaryDirectory() as folder:
+            journeys = Path(folder) / "journeys.jsonl"
+            device = ld_device.LdDevice(object(), allow_taps=True, journeys=journeys)
+            device.region = {"left": 0, "top": 0, "width": 100, "height": 100}
+            acts = (lambda: device.tap(0.1, 0.2), lambda: device.long_press(0.1, 0.2, 0),
+                    lambda: device.swipe(0.1, 0.2, 0.3, 0.4, 0))
+            with (
+                patch.object(ld_device.executor, "bring_game_to_front"),
+                patch.object(ld_device.executor, "_ensure_game_window_active"),
+                patch.object(ld_device.executor, "ensure_game_window_at"),
+                patch.object(ld_device.executor, "is_send_button", side_effect=[True] * 3 + [False] * 3),
+                patch("mss.MSS"),
+                patch("capture.capture_bgr"),
+                patch("pyautogui.moveTo"),
+                patch("pyautogui.click") as click,
+                patch("pyautogui.mouseDown") as down,
+                patch("pyautogui.mouseUp"),
+                patch("pyautogui.dragTo") as drag,
+            ):
+                for sends in (True, False):
+                    for act in acts:
+                        with journeys.open("a", encoding="utf-8") as file:
+                            file.write('{"selected_button": "예"}\n')
+                        act()
+                    self.assertEqual([m.call_count for m in (click, down, drag)], [0 if sends else 1] * 3)
+            lines = [json.loads(line) for line in journeys.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([line.get("send_blocked", False) for line in lines], [True] * 3 + [False] * 3)
+
     def test_only_window_errors_stop_the_run(self) -> None:
         """다른 창이 막은 것만 Exception이 아닌 예외로 바꿉니다(원본의 except Exception이 삼키지 않게)."""
         os.environ.setdefault("RUN_ID", "ui_kobe_test")
@@ -521,8 +554,58 @@ class ExploreTests(unittest.TestCase):
             sent = {}
             kobe.action_client.chat.completions.create = lambda **request: sent.update(request)
             with kobe_hooks(kobe, recorder, chat_args=lambda model: {"reasoning_effort": "none"}):
-                kobe.action_client.chat.completions.create(model="qwen3.8-flash")
-            self.assertEqual(sent, {"model": "qwen3.8-flash", "reasoning_effort": "none"})
+                kobe.action_client.chat.completions.create(model="qwen/qwen3.8-flash")
+            self.assertEqual(sent, {"model": "qwen/qwen3.8-flash", "reasoning_effort": "none"})
+
+    def test_plan_prompt_says_the_app_is_korean(self) -> None:
+        """원본 계획 프롬프트에 한 문장만 더해지고, 끝나면 원래대로 돌아옵니다."""
+        original = vlm.NEXT_ACTION_PLAN_PROMPT
+        with tempfile.TemporaryDirectory() as directory:
+            kobe, recorder, _ = self._kobe(directory, FakeDevice(taps={}, backs={}))
+            with kobe_hooks(kobe, recorder):
+                self.assertEqual(vlm.NEXT_ACTION_PLAN_PROMPT.count(KOREAN_APP), 1)
+                self.assertEqual(vlm.NEXT_ACTION_PLAN_PROMPT.replace(KOREAN_APP, ""), original)
+        self.assertEqual(vlm.NEXT_ACTION_PLAN_PROMPT, original)
+
+    def test_only_unread_action_answers_are_read_again(self) -> None:
+        """실제 Qwen 답 17개(12-26). 원래 읽히던 8개는 결과가 그대로이고, 못 읽던 9개는 답에 적힌 행동이 나옵니다."""
+        answers = json.loads((HERE / "qwen_answers.json").read_text(encoding="utf-8"))
+        reply = lambda text: SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=text))])  # noqa: E731
+        original = [vlm._parse_agent_response(reply(text)) for text in answers]
+        with tempfile.TemporaryDirectory() as directory:
+            kobe, recorder, _ = self._kobe(directory, FakeDevice(taps={}, backs={}))
+            with kobe_hooks(kobe, recorder):
+                again = []
+                for text, before in zip(answers, original):
+                    recorder.reread = False
+                    after = vlm._parse_agent_response(reply(text))
+                    self.assertEqual(recorder.reread, before[0] is None)
+                    if before[0] is None:
+                        again.append(after[0])
+                        self.assertEqual(after[1:], before[1:])
+                    else:
+                        self.assertEqual(after, before)
+                recorder.reread = True
+                recorder.log_step({"action": "tap"}, executed=True, strategy="explore")
+                recorder.log_step({"action": "tap"}, executed=True, strategy="explore")
+            lines = [json.loads(line) for line in (recorder.run_dir / "journeys.jsonl").read_text("utf-8").splitlines()]
+        click = lambda x, y: {"action": "click", "coordinate": [x, y]}  # noqa: E731
+        self.assertEqual(again, [
+            click(206, 597), click(89, 957), {"action": "system_button", "button": "Back"}, click(89, 937), click(85, 32),
+            click(931, 33), click(904, 289), click(278, 957),
+            {"action": "swipe", "coordinate": [499, 817], "coordinate2": [499, 317]},
+        ])
+        self.assertEqual([line.get("reread", False) for line in lines], [True, False])
+        self.assertEqual(recorder.reread_steps, 1)
+
+    def test_missing_or_ambiguous_actions_are_not_guessed(self) -> None:
+        one = '{"name": "mobile_use", "arguments": {"action": "click", "coordinate": [1, 2]}}'
+        tag = "<parameter=action>click</parameter>"
+        self.assertEqual(reread_action(one), {"action": "click", "coordinate": [1, 2]})
+        for text in ("", "Tap the shop icon.", '{"coordinate": [1, 2]}', one + one, tag + tag, one + tag,
+                     one + '{"action": "click", "coordinate": [3', tag + "<parameter=coordinate>[1, </parameter>"):
+            with self.subTest(text=text):
+                self.assertIsNone(reread_action(text))
 
     def test_every_action_model_output_reaches_the_device(self) -> None:
         """행동 모델이 낼 수 있는 모든 행동(mobile_use 도구의 enum)을 변환·실행해도 멈추지 않습니다."""

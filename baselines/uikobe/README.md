@@ -55,11 +55,12 @@ python eval/score.py dream_mania "<결과 폴더>" --edges 20        # gt_id를 
 | 캡처·입력·화면 대기 | SugarCrushSoda_GA의 `capture_modes`, `action_executor`, `tap_effect`를 그대로 import한다. 캡처 전 창 올리기는 autodrive의 `_bring_game_to_front`(다른 창이 앞에 있으면 게임 창을 올리고 0.5초 기다림, 실패해도 계속)를 그대로 쓴다. 탭은 autodrive와 같은 `execute_button_tap`, 뒤로는 adb, 탭 뒤에는 화면이 멈출 때까지 기다린다 |
 | 스텝 | `journeys.jsonl` 한 줄이 1스텝이다. 실행한 탭·뒤로·게임 다시 실행·경로 재생, 안전 규칙이 막은 지시, 기다리기를 모두 센다. UI-KOBE가 자체로 세는 스텝(경로 재생과 게임 밖 처리는 안 셈)과 다르다 |
 | 안전 규칙 | autodrive의 장르 지식(`knowledge/ui_knowledge.json`의 `play_entry_labels`, `external_labels`)으로 지시문을 본다. 따옴표 안 글자를 보고, 없으면 지시문 전체를 본다. 걸리면 누르지 않고 `blocked`로 기록하고, UI-KOBE에는 같은 화면을 돌려줘 그 요소를 탐색한 것으로 처리하게 한다(추가 LLM 호출 없음). `--no-guard`로 끈다 |
-| 모델 | `--models autodrive`(기본): 화면 설명·계획은 autodrive 조사 모델(`OPENAI_SURVEY_MODEL`, 기본 gpt-4o-mini), 좌표 찾기는 탭 확인 모델(`OPENAI_TAP_MODEL`, 기본 gpt-4.1-mini), 임베딩은 UI-KOBE 기본값 text-embedding-3-small(그래서 Qwen으로 돌려도 `OPENAI_API_KEY`가 필요함). 접속 주소·키·추론 설정은 `candy_soda_agent/models.py`를 따른다. `--models paper`: UI-KOBE `.env`의 `UI_KOBE_*`(논문 설정 gpt-5.4, gemini-embedding, qwen3.5-plus) |
+| 모델 | `--models autodrive`(기본): 화면 설명·계획은 autodrive 조사 모델(`OPENAI_SURVEY_MODEL`, 기본 gpt-4o-mini), 좌표 찾기는 탭 확인 모델(`OPENAI_TAP_MODEL`, 기본 gpt-4.1-mini), 임베딩은 UI-KOBE 기본값 text-embedding-3-small(그래서 Qwen으로 돌려도 `OPENAI_API_KEY`가 필요함). 접속 주소·키·추론 설정·제공사는 `candy_soda_agent/models.py`를 따른다. `--models paper`: UI-KOBE `.env`의 `UI_KOBE_*`(논문 설정 gpt-5.4, gemini-embedding, qwen3.5-plus) |
 
 ## UI-KOBE 쪽에서 알아 둘 것
 
 - **좌표 형식**: UI-KOBE의 좌표 변환은 Qwen처럼 0~1000 좌표를 기대한다. 그런데 행동 프롬프트는 '해상도 WxH(축소 이미지)'를 알려 주므로 GPT는 그 픽셀로 답한다. 그래서 픽셀로 답하는 모델이면 0~1000으로 바꾼다(`--coords pixel`). 어느 쪽인지는 `candy_soda_agent/models.py`의 `relative_coords`로 정한다(Qwen, Gemini는 비율). 바꾸지 않으면 탭이 화면 왼쪽 위로 쏠린다.
+- **언어 규칙**: UI-KOBE의 계획 프롬프트에는 앱이 영어가 아니면 곧바로 영어로 되돌리라는 규칙이 있다. 한국어 게임에서 언어 설정을 찾느라 스텝을 써서, 모든 게임에 "이 앱은 원래 한국어이니 언어를 바꾸지 말라"는 한 문장(`KOREAN_APP`)을 더한다. 원본 UI-KOBE는 고치지 않는다.
 - **노드 이름**: UI-KOBE는 화면 설명이 바뀌면 노드 이름을 바꾼다(`s12_shop` → `s12_coin_shop`). 기록에는 앞 번호(`s12`)를 쓴다. UI-KOBE가 나중에 합친 노드는 끝날 때 남은 노드 번호로 바꾸고 원래 값은 `seen_as`에 둔다. 게임 밖 화면은 UI-KOBE와 같은 `ext_<패키지>`다.
 - **경로 재생**: UI-KOBE는 50스텝마다 덜 탐색한 노드를 골라 '시작 노드부터 저장된 행동을 화면 확인 없이' 재생한다. 그 스텝은 화면을 보지 않았으므로 `screen_id`가 비어 있고 `strategy`가 `replay`다.
 - **논문 설정 그대로**: 같은 화면 판정 유사도 0.84, 50스텝마다 커버리지 체크포인트(후보 15개).

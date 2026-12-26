@@ -7,6 +7,7 @@ uikobe와 gui_explorer 어댑터가 함께 씁니다.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from contextlib import contextmanager
@@ -39,11 +40,12 @@ def _window_blocked():
 
 
 class LdDevice:
-    def __init__(self, sct, *, allow_taps: bool):
+    def __init__(self, sct, *, allow_taps: bool, journeys=None):
         self.sct = sct
         self.allow_taps = allow_taps
         self.serial = ADB_SERIAL
         self.region: dict[str, int] | None = None
+        self.journeys = journeys  # 스텝 기록 파일. 두 어댑터는 누르기 전에 그 스텝의 줄을 씁니다.
 
     def adb_command(self, *args: str) -> list[str]:
         return executor._adb_command(ADB_PATH, ADB_SERIAL, *args)
@@ -70,10 +72,18 @@ class LdDevice:
         region = self.region
         return region["left"] + round(x * region["width"]), region["top"] + round(y * region["height"])
 
+    def _mark_send_blocked(self) -> None:
+        """방금 누르기를 발송 버튼이라 뺐으면 그 스텝(마지막 줄)에 표시합니다. autodrive의 send_blocked와 같습니다."""
+        if executor.take_send_blocked() and self.journeys:
+            *lines, last = self.journeys.read_text(encoding="utf-8").splitlines()
+            lines.append(json.dumps({**json.loads(last), "send_blocked": True}, ensure_ascii=False))
+            self.journeys.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
     @_window_blocked()
     def tap(self, x: float, y: float) -> None:
         button = SimpleNamespace(center=SimpleNamespace(x=x, y=y), label="baseline", role="baseline")
         executor.execute_button_tap(button, self.region, dry_run=False, allow_taps=True)
+        self._mark_send_blocked()
 
     @_window_blocked()
     def long_press(self, x: float, y: float, seconds: float) -> None:
@@ -83,6 +93,8 @@ class LdDevice:
         point = self._point(x, y)
         pyautogui.moveTo(*point, duration=0.2)
         executor.ensure_game_window_at(*point)
+        if executor.is_sending(*point, self.region):
+            return self._mark_send_blocked()
         pyautogui.mouseDown()
         time.sleep(seconds)
         pyautogui.mouseUp()
@@ -96,6 +108,8 @@ class LdDevice:
         pyautogui.moveTo(*start, duration=0.2)
         executor.ensure_game_window_at(*start)
         executor.ensure_game_window_at(*end)
+        if executor.is_sending(*start, self.region):
+            return self._mark_send_blocked()
         pyautogui.dragTo(*end, duration=seconds, button="left")
 
     def back(self) -> None:

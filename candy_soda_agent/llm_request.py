@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from config import BOARD_IMAGE_DETAIL, FULL_IMAGE_DETAIL
 from image_utils import image_to_data_url
-from models import reasoning_args, spec_for
+from models import request_args, spec_for
 
 # 응답 상한에 더하는 여유. 추론 토큰도 상한에 포함되고 모델마다 JSON 길이가 달라, 답이 잘리지 않게 넉넉히 둡니다.
 OUTPUT_HEADROOM = 4000
@@ -73,7 +73,7 @@ def check_api(client, model: str) -> str | None:
 
     try:
         client.with_options(max_retries=0, timeout=30).chat.completions.create(
-            model=model, messages=[{"role": "user", "content": "ping"}], **reasoning_args(model),
+            model=model, messages=[{"role": "user", "content": "ping"}], **request_args(model),
         )
     except Exception as error:  # noqa: BLE001 - 어떤 오류든 실험을 시작하지 않을 이유입니다.
         return f"API 확인 실패({model}): {error}"
@@ -104,8 +104,13 @@ def request_structured_vision(
     full_image_detail: 첫 이미지의 detail을 이번 요청만 바꿉니다(탭 확대 재확인은 항상 high)."""
 
     schema = pydantic_function_tool(text_format)["function"]["parameters"]
+    response_format: dict[str, Any] = {
+        "type": "json_schema",
+        "json_schema": {"name": text_format.__name__, "strict": True, "schema": schema},
+    }
     if spec_for(model).schema_in_prompt:
         prompt += f"\n아래 JSON 스키마에 맞는 JSON 객체 하나만 답한다.\n{json.dumps(schema, ensure_ascii=False)}\n"
+        response_format = {"type": "json_object"}
 
     content = [{"type": "text", "text": prompt}, _image_part(full_image, full_image_detail or FULL_IMAGE_DETAIL)]
     if board_image is not None:
@@ -117,11 +122,8 @@ def request_structured_vision(
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": content},
         ],
-        "response_format": {
-            "type": "json_schema",
-            "json_schema": {"name": text_format.__name__, "strict": True, "schema": schema},
-        },
-        **reasoning_args(model),
+        "response_format": response_format,
+        **request_args(model),
     }
 
     for attempt in range(1, MAX_ATTEMPTS + 1):

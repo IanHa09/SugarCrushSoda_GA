@@ -347,6 +347,86 @@ def ensure_game_window_at(x: int, y: int, expected_window_title: str = GAME_WIND
         raise GameWindowError(f"({x}, {y})에 게임이 아닌 창이 있습니다: {title!r}")
 
 
+# 실제 사람에게 카카오톡을 보낼 수 있는 화면(애니팡 2): blocked_dialogs의 이미지 이름, 화면을 알아볼 띠, 막을 자리.
+# 자리는 화면 비율(왼쪽, 위, 오른쪽, 아래)입니다.
+SEND_DIALOGS = Path(__file__).parent / "blocked_dialogs"
+SEND_BUTTONS = (
+    ("kakao_send", (0.2, 0.53, 0.82, 0.65), (0.5, 0.55, 0.82, 0.66)),  # '카카오톡 메시지가 발송됩니다' 창의 '예'
+    ("kakao_invite", (0.2, 0.79, 0.8, 0.94), (0.15, 0.84, 0.85, 0.94)),  # '카카오 친구초대'
+    ("kakao_friends", (0.02, 0.1, 0.98, 0.25), (0.75, 0.41, 0.97, 0.955)),  # 친구 목록의 오른쪽 버튼('깨우기' 빼고)
+)
+SEND_DISTANCE = 0.15
+
+
+def _send_image(name: str):
+    import cv2
+    import numpy as np
+
+    return cv2.imdecode(np.fromfile(SEND_DIALOGS / f"{name}.png", np.uint8), cv2.IMREAD_COLOR)
+
+
+def _is_wake_button(image, y: float) -> bool:
+    """친구 목록의 높이 y에 있는 버튼이 '깨우기'인가. 누르면 확인 창이 뜨므로 이 버튼은 막지 않습니다."""
+
+    import cv2
+
+    small = cv2.resize(image, (450, 800), interpolation=cv2.INTER_AREA)
+    word = _send_image("kakao_wake")  # 450x800에서 자른 '깨우기' 글자. 버튼 가운데보다 조금 아래에 있습니다
+    half = word.shape[0] // 2
+    rows = small[max(0, round((y - 0.03) * 800) - half):round((y + 0.085) * 800) + half, 338:437]
+    if rows.shape[0] < word.shape[0]:
+        return False
+    return float(cv2.matchTemplate(rows, word, cv2.TM_CCOEFF_NORMED).max()) >= 0.8
+
+
+def is_send_button(image, x: float, y: float) -> bool:
+    """image(게임 화면)의 비율 좌표 (x, y)가 실제 사람에게 메시지를 보낼 수 있는 버튼이면 True."""
+
+    from navigation.screen_index import hog_feature
+
+    height, width = image.shape[:2]
+    for name, strip, (left, top, right, bottom) in SEND_BUTTONS:
+        if not (left <= x <= right and top <= y <= bottom):
+            continue
+        left, top, right, bottom = strip
+        seen = image[round(top * height):round(bottom * height), round(left * width):round(right * width)]
+        if 1.0 - float(hog_feature(seen) @ hog_feature(_send_image(name))) > SEND_DISTANCE:
+            continue
+        if name != "kakao_friends" or not _is_wake_button(image, y):
+            return True
+    return False
+
+
+_send_blocked = False  # 마지막 누르기를 발송 버튼이라 뺐는가(기록용)
+
+
+def take_send_blocked() -> bool:
+    """방금 누르기를 발송 버튼이라 뺐으면 True. 한 번 읽으면 지워집니다."""
+
+    global _send_blocked
+    blocked, _send_blocked = _send_blocked, False
+    return blocked
+
+
+def is_sending(x: int, y: int, region: dict[str, int]) -> bool:
+    """누르기 직전에 부릅니다. 실제 사람에게 메시지를 보내는 버튼이면 True이고, 부른 쪽은 클릭만 뺍니다.
+
+    에이전트에게는 눌러도 화면이 그대로인 버튼으로 보여, 1스텝을 쓰고 원래 하던 대로 다음 행동을 고릅니다."""
+
+    global _send_blocked
+
+    import mss
+
+    from capture import capture_bgr
+
+    with mss.MSS() as sct:
+        image = capture_bgr(sct, region)
+    _send_blocked = is_send_button(image, (x - region["left"]) / region["width"], (y - region["top"]) / region["height"])
+    if _send_blocked:
+        print("[SEND BLOCKED] 카카오톡 메시지를 보내는 버튼이라 누르지 않고 넘어갑니다.")
+    return _send_blocked
+
+
 def ensure_game_fills(region: dict[str, int]) -> None:
     """화면의 region 전체(40픽셀 간격)에 게임 창만 보이지 않으면 예외를 냅니다(Windows만)."""
 
@@ -639,5 +719,6 @@ def execute_button_tap(
     pyautogui.PAUSE = ACTION_PAUSE
     pyautogui.moveTo(x, y, duration=0.2)
     ensure_game_window_at(x, y, expected_window_title)
-    pyautogui.click()
+    if not is_sending(x, y, full_region):
+        pyautogui.click()
     return True

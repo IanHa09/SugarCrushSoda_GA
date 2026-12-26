@@ -120,6 +120,8 @@ class RunBatchTests(unittest.TestCase):
             patch.object(batch, "restore_ldplayer", steps.restore),
             patch.object(batch, "wait_for_window", steps.wait),
             patch.object(batch, "park_mouse", steps.park),
+            patch.object(batch, "reach_home"),
+            patch.object(batch, "suspend_chrome", steps.chrome),
             patch.object(batch, "adb"),
             patch.object(batch, "ldconsole", steps.game),
             patch.object(batch.time, "sleep"),
@@ -127,7 +129,7 @@ class RunBatchTests(unittest.TestCase):
         ):
             self.assertEqual(batch.main(["--only", "M4-terra", "--backup", __file__]), 1)
         order = [c[0] for c in steps.mock_calls]
-        self.assertEqual(order, ["restore", "wait", "game", "park", "wait", "agent"] * 2)
+        self.assertEqual(order, ["restore", "wait", "chrome", "game", "park", "wait", "agent"] * 2)
 
     def test_only_anipang_gets_one_tap_on_its_start_screen(self) -> None:
         for game in batch.load_games().values():
@@ -135,9 +137,12 @@ class RunBatchTests(unittest.TestCase):
                 self.subTest(game=game.title),
                 patch.object(batch, "adb") as adb,
                 patch.object(batch, "ldconsole"),
+                patch.object(batch, "reach_home") as home,
+                patch.object(batch, "suspend_chrome"),
                 patch.object(batch.time, "sleep"),
             ):
                 batch.prepare(game, None)
+            self.assertEqual(home.call_count, game == GAME)
             taps = [c.args for c in adb.mock_calls if "tap" in c.args]
             self.assertEqual(taps, [("shell", "input", "tap", "450", "1303")] if game == GAME else [])
 
@@ -146,10 +151,50 @@ class RunBatchTests(unittest.TestCase):
             patch.object(batch, "adb"),
             patch.object(batch, "ldconsole"),
             patch.object(batch.time, "sleep"),
+            patch.object(batch, "reach_home"),
+            patch.object(batch, "suspend_chrome"),
             patch.object(batch, "wait_for_window") as wait,
         ):
             batch.prepare(GAME, None)
         wait.assert_not_called()
+
+    def test_a_run_does_not_start_unless_chrome_is_suspended(self) -> None:
+        with patch.object(batch, "adb", return_value="User 0: suspended=true"), redirect_stdout(io.StringIO()):
+            batch.suspend_chrome()
+        with (
+            patch.object(batch, "adb", return_value="User 0: suspended=false"),
+            patch.object(batch, "ldconsole") as start_game,
+            self.assertRaises(SystemExit),
+        ):
+            batch.prepare(GAME, None)
+        start_game.assert_not_called()
+
+    def _reach_home(self, *names: str) -> tuple[list, str]:
+        """names 순서로 화면이 바뀔 때 누른 곳과 출력."""
+        folder, output = batch.START_SCREENS / GAME.slug, io.StringIO()
+        blank = batch.np.zeros((1600, 900, 3), batch.np.uint8)
+        screens = [blank if n == "?" else batch.cv2.imread(str(folder / f"{n}.jpg")) for n in names]
+        with (
+            patch.object(batch, "screenshot", side_effect=screens),
+            patch.object(batch, "adb") as adb,
+            patch.object(batch.time, "sleep"),
+            patch("winsound.Beep"),
+            redirect_stdout(output),
+        ):
+            batch.reach_home(GAME.slug)
+        return [c.args[-2:] for c in adb.mock_calls], output.getvalue()
+
+    def test_known_popups_are_closed_until_home_stays(self) -> None:
+        taps, output = self._reach_home("attendance", "home", "update", "notice", *["home"] * batch.STEADY_CHECKS)
+        self.assertEqual(taps, [("450", "1308"), ("768", "384"), ("804", "146")])
+        self.assertNotIn("창 기다림", output)
+
+    def test_unknown_or_endless_popups_wait_for_a_person(self) -> None:
+        home, many = ["home"] * batch.STEADY_CHECKS, 2 * batch.STEADY_CHECKS
+        taps, output = self._reach_home(*["?"] * many, *home)
+        self.assertEqual((taps, output.count("창 기다림")), ([], 1))
+        taps, output = self._reach_home(*["notice"] * (batch.MAX_POPUPS + many), *home)
+        self.assertEqual((len(taps), output.count("창 기다림")), (batch.MAX_POPUPS, 1))
 
 
 if __name__ == "__main__":
