@@ -268,6 +268,19 @@ class GuardTests(unittest.TestCase):
                      "This is a purchase popup. Tap the close button (X)", "Tap the 'In-App Purchases' support item"):
             self.assertIsNone(blocked_reason(text, profile), text)
 
+    def test_only_the_action_of_a_json_answer_is_checked(self) -> None:
+        profile = _profile()
+        why = 'Green "플레이" (Play) button: already tried. The \'10\' gold bars item: buy, not allowed.'
+
+        def answer(action: str) -> str:
+            return json.dumps({"action": action, "description": why}, ensure_ascii=False, indent=1)
+
+        self.assertIsNone(blocked_reason(answer('Tap the red "X" close button at the top right corner'), profile))
+        self.assertIsNone(blocked_reason(answer("Go back to the previous screen"), profile))
+        self.assertEqual(blocked_reason(answer('Tap the green "플레이" button'), profile), "play_entry")
+        paid = "Tap the green button labeled with a gold bar icon and the number '7' in the first row of the list"
+        self.assertEqual(blocked_reason(answer(paid), profile), "purchase")
+
 
 class CoordinateTests(unittest.TestCase):
     def test_gpt_pixels_on_resized_image_become_device_pixels(self) -> None:

@@ -267,13 +267,18 @@ class AdbShim:
 # 지시문에서 따옴표 안 글자. UI-KOBE 계획 프롬프트(규칙 10)가 화면에 보이는 글자를 따옴표로 적게 합니다.
 # 홑따옴표는 낱말 사이 아포스트로피("player's")와 헷갈리지 않게 앞뒤가 글자가 아닐 때만 봅니다.
 _QUOTED = re.compile(r"\"([^\"]+)\"|“([^”]+)”|(?<!\w)'([^']+)'(?!\w)")
+_ACTION = re.compile(r'"action"\s*:\s*"((?:[^"\\]|\\.)*)"')  # 지시를 JSON으로 답할 때의 지시 부분
 
 
 def blocked_reason(instruction: str, profile) -> str | None:
     """autodrive가 누르지 않는 버튼(플레이 진입·게임 밖·광고·뽑기)을 누르라는 지시면 그 이유.
 
     profile은 SugarCrushSoda_GA의 GameProfile(장르 지식의 *_labels, 낱말 단위 일치)입니다.
-    따옴표 안 글자를 보고, 없으면 지시문 전체를 봅니다('광고 팝업 닫기'처럼 따옴표 밖 낱말로 막지 않게)."""
+    따옴표 안 글자를 보고, 없으면 지시문 전체를 봅니다('광고 팝업 닫기'처럼 따옴표 밖 낱말로 막지 않게).
+    Qwen이 {"action": 지시, "description": 설명}으로 답하면 지시만 봅니다(12-27 드림: 설명 속 "플레이" 때문에
+    X 닫기를 15번 막음)."""
+    if action := _ACTION.search(instruction):
+        instruction = action[1].replace('\\"', '"')
     quoted = [next(group for group in match.groups() if group) for match in _QUOTED.finditer(instruction)]
     for text in quoted or [instruction]:
         if profile.is_play_entry(text):
