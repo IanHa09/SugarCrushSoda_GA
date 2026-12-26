@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from openai import OpenAI
 
-# 429(분당 한도)에 run이 끊기지 않게 SDK 기본(2번)보다 늘립니다. UI-KOBE 어댑터와 같은 값입니다.
+# 429(분당 한도)에 run이 끊기지 않게 SDK 기본(2번)보다 늘립니다. 세 시스템이 같은 값을 씁니다.
 MAX_RETRIES = 8
 
 
@@ -22,6 +22,7 @@ class ModelSpec:
     reasoning: str | None = None  # reasoning_effort. None이면 보내지 않습니다
     relative_coords: bool = False  # 좌표를 픽셀이 아니라 0~1000 비율로 답하는 모델
     schema_in_prompt: bool = False  # json_schema를 쓰면 빈 답([])이 잦아, json_object로 받고 스키마는 프롬프트에 적습니다
+    max_retries: int = MAX_RETRIES  # 사이마다 SDK가 0.5초부터 두 배씩, 최대 8초 쉽니다
     provider: str = ""  # OpenRouter에서 이 제공사로만 보냅니다(제공사마다 양자화가 달라질 수 있음)
 
 
@@ -30,6 +31,7 @@ MODEL_SPECS = {
     "qwen": ModelSpec(
         "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1",
         reasoning="none", relative_coords=True, schema_in_prompt=True, provider="alibaba/us-east-1",
+        max_retries=50,  # 이 지점은 여럿이 쓰는 한도라 429가 잦습니다(12-26). 거절 응답이 약 5초라 10분쯤 버팁니다
     ),
     "gemini": ModelSpec(
         "GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/",
@@ -56,7 +58,7 @@ def connection(model: str) -> dict[str, str | None]:
 
 
 def make_client(model: str) -> OpenAI:
-    return OpenAI(**connection(model), max_retries=MAX_RETRIES)
+    return OpenAI(**connection(model), max_retries=spec_for(model).max_retries)
 
 
 def request_args(model: str) -> dict:

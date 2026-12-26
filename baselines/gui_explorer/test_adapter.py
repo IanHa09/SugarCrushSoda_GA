@@ -13,6 +13,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -117,7 +118,7 @@ class FakeApk:
 class FakeResponse:
     """requests.Response 대신. GUI-explorer가 궤적을 pickle로 저장하므로 모듈 수준 클래스여야 합니다."""
 
-    ok, text = True, ""
+    ok, status_code, text = True, 200, ""
 
     def __init__(self, body: dict):
         self.body = body
@@ -263,6 +264,18 @@ class ExplorationTest(unittest.TestCase):
             with patch.dict(os.environ, {"OPENAI_API_MODEL": model}):
                 self.explore([], budget=3)
             self.assertEqual(self.llm.settings, {settings})
+
+    def test_openrouter_429_is_retried(self):
+        """OpenRouter(Qwen)의 429만 다시 부르고, OpenAI 모델은 원본 그대로 둡니다."""
+        busy = SimpleNamespace(status_code=429, json=lambda: {})
+        for model, calls in (("qwen/qwen3.8-flash", 3), ("gpt-4o", 1)):
+            post = Mock(side_effect=[busy, busy, SimpleNamespace(status_code=200, json=lambda: {})])
+            with patch.object(requests, "post", post), patch.object(time, "sleep"), \
+                    tempfile.TemporaryDirectory() as directory:
+                recorder = Recorder(Path(directory) / "run", 1, GAME, 0.10)
+                with explorer_hooks(self.em, self.gx, Mock(), recorder, profile=None):
+                    requests.post("https://x/chat/completions", json={"model": model, "messages": []})
+            self.assertEqual(post.call_count, calls)
 
     def test_grid_number_is_drawn_at_cell_center(self):
         image = np.zeros((200, 100, 3), np.uint8)

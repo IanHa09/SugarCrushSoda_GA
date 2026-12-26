@@ -28,7 +28,7 @@ import cv2
 import requests
 from PIL import Image
 
-from models import request_args
+from models import request_args, spec_for
 from navigation.screen_index import ScreenIndex
 
 # 실제로 기기를 움직이는 행동. 나머지(status, answer, open_app, wait 등)는 누르지 않고 기록만 합니다.
@@ -399,6 +399,15 @@ def explorer_hooks(em, gx, device: ExplorerDevice, recorder: Recorder, *, profil
             kwargs["json"] = {**extra.pop("extra_body", {}), **extra, **payload}
         started = time.perf_counter()
         response = post(url, *args, **kwargs)
+        spec = spec_for(payload.get("model", ""))
+        if spec.provider:  # OpenRouter의 429만 autodrive(OpenAI SDK)와 같은 횟수·간격으로 다시 부릅니다
+            for retry in range(spec.max_retries):
+                if response.status_code != 429:
+                    break
+                wait = min(0.5 * 2**retry, 8)
+                print(f"[GX] 429: {wait}초 뒤 다시 부름({retry + 1}/{spec.max_retries})", flush=True)
+                time.sleep(wait)
+                response = post(url, *args, **kwargs)
         if str(url).endswith("/chat/completions"):
             try:
                 data = response.json()

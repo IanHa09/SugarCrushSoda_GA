@@ -31,6 +31,11 @@ class CheckApiTests(unittest.TestCase):
         self.assertIsNone(check_api(client, "gpt-4o-mini"))
         self.assertEqual(client.options["max_retries"], 0)
 
+    def test_openrouter_429_is_retried(self):
+        client = FakeClient()
+        self.assertIsNone(check_api(client, "qwen/qwen3.8-flash"))
+        self.assertEqual(client.options["max_retries"], 50)
+
     def test_error_becomes_reason(self):
         problem = check_api(FakeClient(RuntimeError("429 insufficient_quota")), "gpt-4o-mini")
         self.assertIn("gpt-4o-mini", problem)

@@ -69,10 +69,12 @@ def _report_usage(label: str, model: str, response, seconds: float) -> None:
 def check_api(client, model: str) -> str | None:
     """run을 시작하기 전에 아주 짧은 요청 한 번으로 키·잔액·모델 이름을 확인합니다. 문제가 있으면 그 이유를 돌려줍니다.
 
-    잔액 부족은 429로 와서 기본 재시도 뒤에야 run이 끊기므로(12-17), 재시도 없이 바로 확인합니다."""
+    잔액 부족은 429로 와서 기본 재시도 뒤에야 run이 끊기므로(12-17), 재시도 없이 바로 확인합니다.
+    OpenRouter는 잔액 부족이 402이고 429는 잠깐의 한도 초과라, 429에 run을 못 시작하지 않게 재시도합니다."""
 
+    spec = spec_for(model)
     try:
-        client.with_options(max_retries=0, timeout=30).chat.completions.create(
+        client.with_options(max_retries=spec.max_retries if spec.provider else 0, timeout=30).chat.completions.create(
             model=model, messages=[{"role": "user", "content": "ping"}], **request_args(model),
         )
     except Exception as error:  # noqa: BLE001 - 어떤 오류든 실험을 시작하지 않을 이유입니다.

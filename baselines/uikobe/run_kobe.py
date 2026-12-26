@@ -25,8 +25,6 @@ SIMILARITY_THRESHOLD = 0.84
 COVERAGE_CHECKPOINT_STEPS = 50
 COVERAGE_CHECKPOINT_TOP_K = 15
 ROLES = ("page_detail", "embedding", "instruction", "action")
-# OpenAI SDK 기본 재시도(2번, 약 1초)로는 429(분당 토큰 한도)에 run이 끊깁니다. 늘려도 스텝·호출 수는 같습니다.
-OPENAI_MAX_RETRIES = 8
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -152,7 +150,8 @@ def main(argv=None) -> int:
             coverage_checkpoint_top_k=COVERAGE_CHECKPOINT_TOP_K,
         )
         for role in ROLES:
-            getattr(kobe, f"{role}_client").max_retries = OPENAI_MAX_RETRIES
+            # SDK 기본 재시도(2번)로는 429에 run이 끊겨 autodrive와 같게 늘립니다. 늘려도 스텝 수는 같습니다.
+            getattr(kobe, f"{role}_client").max_retries = spec_for(models[role] or "").max_retries
         shim = AdbShim(device.adb_command, recorder, dry_run=not taps, launch=device.launch)
         try:
             # 추론 설정과 제공사도 autodrive와 같게 보냅니다. paper는 원본 요청 그대로 둡니다.
