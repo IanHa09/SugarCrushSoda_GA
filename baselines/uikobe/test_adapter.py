@@ -258,6 +258,16 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(blocked_reason('Tap the "플레이!" button', profile), "play_entry")
         self.assertIsNone(blocked_reason('Tap the "상점" tab', profile))
 
+    def test_buttons_that_spend_money_are_blocked(self) -> None:
+        profile = _profile()
+        # 12-26 캔디 68스텝: 이 지시로 골드 7개를 썼습니다.
+        paid = "Tap the green button labeled with a gold bar icon and the number '7' in the first row of the list"
+        for text in (paid, 'Tap the "₩5,500" button', "Tap the '30' gold bars item", 'Tap the "buy" button'):
+            self.assertEqual(blocked_reason(text, profile), "purchase", text)
+        for text in ('Tap the "add gold bars" button (yellow bar icon with a green plus sign)', "Tap the level 8 tile",
+                     "This is a purchase popup. Tap the close button (X)", "Tap the 'In-App Purchases' support item"):
+            self.assertIsNone(blocked_reason(text, profile), text)
+
 
 class CoordinateTests(unittest.TestCase):
     def test_gpt_pixels_on_resized_image_become_device_pixels(self) -> None:

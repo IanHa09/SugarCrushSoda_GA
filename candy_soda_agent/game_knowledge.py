@@ -586,6 +586,26 @@ def matches_any_label(label: str, patterns) -> bool:
     return False
 
 
+# 돈이나 게임 재화를 쓰는 버튼(12-26: UI-KOBE가 골드바 그림과 7만 있는 버튼을 눌러 골드를 씀). 세 시스템이 같이 씁니다.
+_MONEY = r"(?:gold|coins?|rub(?:y|ies)|gems?|diamonds?|points?|골드|코인|동전|루비|보석|다이아(?:몬드)?|포인트)"
+_PRICE = re.compile(
+    rf"₩|\d\s*(?:원|won\b)|{_MONEY}[^.\d]{{0,30}}\d|\d\W{{0,3}}(?:개\s*)?{_MONEY}|\bP\s*\d|\d\s*P\b", re.IGNORECASE)
+_BUY = re.compile(r"구매|구입|결제|\b(?:buy|buying|purchas\w*|pay|payment)\b", re.IGNORECASE)
+# 사는 버튼이 아닌 것: 창 닫기, 도움말 글, 가진 재화를 보여 주는 표시줄
+_NOT_BUYING = re.compile(
+    r"닫|취소|나가|도움말|문의|보유|\b(?:close|cancel|dismiss|exit|support|help|balance|counter)\b", re.IGNORECASE)
+
+
+def is_price(text: str) -> bool:
+    """가격(₩, 재화 이름과 숫자)이 적힌 버튼의 이름이나 설명인지."""
+    return bool(_PRICE.search(text)) and not _NOT_BUYING.search(text)
+
+
+def is_purchase(text: str) -> bool:
+    """가격이 있거나 사라는 말이 있는 설명인지. 버튼 역할을 따로 적지 않는 베이스라인용입니다."""
+    return is_price(text) or bool(_BUY.search(text)) and not _NOT_BUYING.search(text)
+
+
 @dataclass(frozen=True)
 class GameProfile:
     """지금 조사하는 게임의 장르와 UI 사전 지식(장르 공통 + 게임별을 합친 결과)."""

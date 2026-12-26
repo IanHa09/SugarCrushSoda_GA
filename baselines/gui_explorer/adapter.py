@@ -11,7 +11,7 @@ GUI-explorer 파일은 고치지 않습니다. auto_exploration()이 도는 동�
   - retrieval_batch_api, Ranker  지식 검색은 빈 결과(이 게임 지식이 아직 없음 → 임베딩·검색 서버 불필요)
   - get_apk                  LDPlayer adb로 APK를 받음(액티비티 목록은 작업 생성 프롬프트에 들어감)
   - requests.post            추론 설정·제공사(models.request_args)를 더하고, LLM 호출 사용량을 llm_usage.jsonl로
-이 모듈은 SugarCrushSoda_GA의 navigation.screen_index와 models만 import합니다(기기 쪽은 baselines/ld_device.py).
+이 모듈은 SugarCrushSoda_GA의 navigation.screen_index, models, game_knowledge만 import합니다(기기 쪽은 baselines/ld_device.py).
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ import cv2
 import requests
 from PIL import Image
 
+from game_knowledge import is_purchase
 from models import request_args, spec_for
 from navigation.screen_index import ScreenIndex
 
@@ -36,8 +37,6 @@ ACTING = {"click", "double_tap", "long_press", "scroll", "swipe", "navigate_back
           "input_text", "keyboard_enter"}
 # 안전 규칙을 보는 행동(화면의 요소를 누르는 것). 뒤로·홈·스크롤은 막지 않습니다(autodrive도 뒤로는 막지 않음).
 TAP_ACTIONS = {"click", "double_tap", "long_press"}
-_PURCHASE = re.compile(r"구매|구입|결제|\b(?:buy|buying|purchas\w*|pay|payment)\b", re.IGNORECASE)
-_LEAVING = re.compile(r"닫|취소|나가|\b(?:close|cancel|dismiss|exit)\b", re.IGNORECASE)
 
 
 # 막은 행동을 모델에게 알릴 때의 이유(안전 규칙 판정별).
@@ -299,7 +298,7 @@ def blocked_reason(text: str, profile) -> str | None:
             return "play_entry"
         if profile.is_external(part):
             return "external"
-    return "purchase" if _PURCHASE.search(text) and not _LEAVING.search(text) else None
+    return "purchase" if is_purchase(text) else None
 
 
 def describe(action) -> str:

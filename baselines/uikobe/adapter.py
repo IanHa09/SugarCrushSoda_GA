@@ -10,7 +10,7 @@ UI-KOBE 파일(ui_kobe/)은 고치지 않습니다. explore()가 도는 동안�
   - identify_state, merge_nodes, navigate_to_node  스텝마다 어느 노드였는지, 경로 재생 중인지
   - token_tracker.record LLM 호출 사용량을 llm_usage.jsonl로
   - subprocess(adb)      'adb ...' 명령을 LDPlayer adb·ADB_SERIAL로
-이 모듈은 SugarCrushSoda_GA를 import하지 않습니다(기기 쪽은 ld_device.py).
+이 모듈은 SugarCrushSoda_GA의 game_knowledge만 import합니다(기기 쪽은 ld_device.py).
 """
 
 from __future__ import annotations
@@ -26,11 +26,14 @@ from pathlib import Path
 
 import cv2
 
+from game_knowledge import is_purchase
+
 KEYCODES = {"home": "3", "enter": "66"}
 
 # 막은 지시를 계획 모델에게 알릴 때의 이유(안전 규칙 판정별). GUI-explorer 어댑터의 BLOCKED_WHY와 같은 문구입니다.
 BLOCKED_WHY = {"play_entry": "this element starts gameplay",
-               "external": "this element leaves the game (share, invite, ad)"}
+               "external": "this element leaves the game (share, invite, ad)",
+               "purchase": "this element spends money or in-game currency"}
 
 
 # Windows 파일 이름에 못 쓰는 글자. UI-KOBE는 노드 id(화면 설명에서 만듦)로 스크린샷 파일 이름을 짓는데
@@ -277,7 +280,7 @@ def blocked_reason(instruction: str, profile) -> str | None:
             return "play_entry"
         if profile.is_external(text):
             return "external"
-    return None
+    return "purchase" if is_purchase(instruction) else None
 
 
 def pixel_to_norm(args: dict, screen_w: int, screen_h: int, max_pixels: int) -> dict:

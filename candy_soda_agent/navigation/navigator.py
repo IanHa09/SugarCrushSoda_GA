@@ -68,7 +68,7 @@ from action_executor import (
 )
 from capture import capture_bgr
 from capture_modes import capture_bundle
-from game_knowledge import GameProfile, active_profile, screen_policy, screen_type_ids
+from game_knowledge import GameProfile, active_profile, is_price, screen_policy, screen_type_ids
 from llm_request import MalformedAnswer, usage_sink
 from config import (
     ADB_PATH,
@@ -933,12 +933,12 @@ def _plan_escape(
 
 def _split_play_entries(candidates, profile: GameProfile) -> tuple[list, list]:
     """안전 후보를 (탐색할 것, 누르지 않고 기록만 할 것[(버튼, 판정)])으로 나눕니다.
-    판정: 플레이 진입이면 play_entry, 게임 밖으로 나가는 공유·초대면 external."""
+    판정: 플레이 진입이면 play_entry, 게임 밖으로 나가는 공유·초대나 가격이 적힌 버튼이면 external."""
     keep, skipped = [], []
     for button in candidates:
         if profile.is_play_entry(button.label):
             skipped.append((button, "play_entry"))
-        elif profile.is_external(button.label):
+        elif profile.is_external(button.label) or is_price(button.label):
             skipped.append((button, "external"))
         else:
             keep.append(button)
