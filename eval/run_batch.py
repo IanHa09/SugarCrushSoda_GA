@@ -50,7 +50,10 @@ START_TAP_WAIT = 15  # 누른 뒤 홈이 뜰 때까지(초)
 # 날짜가 바뀌면 홈 위에 안내 창을 띄우는 게임: eval/start_screens/<게임>/<이름>.jpg와 닮은 창만 여기를 눌러 닫습니다.
 # 이 표에 없는 창(구매·약관 등)은 누르지 않고 사람을 기다립니다. home.jpg가 홈 화면입니다.
 START_SCREENS = ROOT / "eval" / "start_screens"
-POPUP_CLOSE = {"anipang_2": {"attendance": (450, 1308), "update": (768, 384), "notice": (804, 146)}}  # 확인, X, X
+POPUP_CLOSE = {
+    "anipang_2": {"attendance": (450, 1308), "update": (768, 384), "notice": (804, 146)},  # 확인, X, X
+    "dream_mania": {"update": (826, 202)},  # X. 12-27: 이 창에서 시작한 우리 에이전트가 1스텝 만에 끝남
+}
 SAME_SCREEN = 0.1  # HOG 거리. 홈끼리는 0.03 이하, 다른 화면과는 0.18 이상이었습니다
 MAX_POPUPS = 6  # 이보다 많이 닫아야 하면 사람을 기다립니다
 MAXIMIZE_TRIES = 3  # 창이 어긋나 있으면 먼저 이만큼 직접 최대화해 봅니다

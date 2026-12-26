@@ -142,7 +142,7 @@ class RunBatchTests(unittest.TestCase):
                 patch.object(batch.time, "sleep"),
             ):
                 batch.prepare(game, None)
-            self.assertEqual(home.call_count, game == GAME)
+            self.assertEqual(home.call_count, game.slug in batch.POPUP_CLOSE)
             taps = [c.args for c in adb.mock_calls if "tap" in c.args]
             self.assertEqual(taps, [("shell", "input", "tap", "450", "1303")] if game == GAME else [])
 
@@ -169,9 +169,9 @@ class RunBatchTests(unittest.TestCase):
             batch.prepare(GAME, None)
         start_game.assert_not_called()
 
-    def _reach_home(self, *names: str) -> tuple[list, str]:
+    def _reach_home(self, *names: str, slug: str = GAME.slug) -> tuple[list, str]:
         """names 순서로 화면이 바뀔 때 누른 곳과 출력."""
-        folder, output = batch.START_SCREENS / GAME.slug, io.StringIO()
+        folder, output = batch.START_SCREENS / slug, io.StringIO()
         blank = batch.np.zeros((1600, 900, 3), batch.np.uint8)
         screens = [blank if n == "?" else batch.cv2.imread(str(folder / f"{n}.jpg")) for n in names]
         with (
@@ -181,13 +181,18 @@ class RunBatchTests(unittest.TestCase):
             patch("winsound.Beep"),
             redirect_stdout(output),
         ):
-            batch.reach_home(GAME.slug)
+            batch.reach_home(slug)
         return [c.args[-2:] for c in adb.mock_calls], output.getvalue()
 
     def test_known_popups_are_closed_until_home_stays(self) -> None:
         taps, output = self._reach_home("attendance", "home", "update", "notice", *["home"] * batch.STEADY_CHECKS)
         self.assertEqual(taps, [("450", "1308"), ("768", "384"), ("804", "146")])
         self.assertNotIn("창 기다림", output)
+
+    def test_dream_update_notice_is_closed_only_when_shown(self) -> None:
+        home = ["home"] * batch.STEADY_CHECKS
+        self.assertEqual(self._reach_home("update", *home, slug="dream_mania")[0], [("826", "202")])
+        self.assertEqual(self._reach_home(*home, slug="dream_mania")[0], [])
 
     def test_unknown_or_endless_popups_wait_for_a_person(self) -> None:
         home, many = ["home"] * batch.STEADY_CHECKS, 2 * batch.STEADY_CHECKS
