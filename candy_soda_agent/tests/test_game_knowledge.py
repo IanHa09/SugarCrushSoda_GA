@@ -265,6 +265,14 @@ class LabelMatchTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertEqual(matches_any_label(label, patterns), expected)
 
+    def test_buttons_that_reach_other_people_are_never_tapped(self) -> None:
+        profile = load_game_profile("Anipang 2")
+        for label in ("가입하기 버튼", "돕기", "하트 요청", "보내기", "만들기 (루비 10)", "팀장 변경/탈퇴", "카카오 친구초대", "계정 삭제"):
+            self.assertTrue(profile.never_tap(label), label)
+        # 화면이나 탭을 열기만 하는 버튼은 그대로 누릅니다.
+        for label in ("팀 탭", "팀 만들기", "팀 정보", "하트 보내기", "친구에게 요청하기", "가입 승인", "친구 목록", "문의하기"):
+            self.assertFalse(profile.never_tap(label), label)
+
 
 if __name__ == "__main__":
     unittest.main()

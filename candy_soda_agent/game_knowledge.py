@@ -591,7 +591,8 @@ def _label_tokens(label: str) -> list[str]:
 
 def matches_any_label(label: str, patterns) -> bool:
     """버튼 이름에 패턴이 낱말 단위로 들어 있는지. '플레이'는 '플레이!'·'지금 플레이'와 맞고
-    '플레이어'와는 맞지 않습니다. 여러 낱말 패턴('레벨 종료')은 이어진 낱말로 찾습니다."""
+    '플레이어'와는 맞지 않습니다. 여러 낱말 패턴('레벨 종료')은 이어진 낱말로 찾습니다.
+    '^보내기'는 이름의 첫머리일 때만 맞습니다('보내기'는 맞고 '하트 보내기' 탭은 안 맞음)."""
 
     tokens = _label_tokens(label)
     if not tokens:
@@ -601,7 +602,8 @@ def matches_any_label(label: str, patterns) -> bool:
         if not wanted:
             continue
         size = len(wanted)
-        if any(tokens[i:i + size] == wanted for i in range(len(tokens) - size + 1)):
+        starts = range(1 if pattern.startswith("^") else len(tokens) - size + 1)
+        if any(tokens[i:i + size] == wanted for i in starts):
             return True
     return False
 
