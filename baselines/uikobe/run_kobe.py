@@ -178,6 +178,7 @@ def main(argv=None) -> int:
                 "guard": profile is not None,
                 "blocked": recorder.blocked_steps,
                 "reread": recorder.reread_steps,
+                "unread_audits": recorder.unread_audits,
                 "models": models,
                 "provider": spec_for(models["action"] or "").provider,
                 "coords": coords,

@@ -17,7 +17,7 @@ import unittest
 from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import cv2
 import numpy as np
@@ -567,7 +567,7 @@ class ExploreTests(unittest.TestCase):
             kobe, recorder, _ = self._kobe(directory, device)
             shim = AdbShim(lambda *args: ["adb", *args], recorder, dry_run=False, launch=device.launch, run=device.run)
             client = kobe.action_client
-            targets = [kobe_module, vlm, vlm.token_tracker, kobe.graph, kobe, client.chat.completions, client.embeddings]
+            targets = [kobe_module, graph_module, vlm, vlm.token_tracker, kobe.graph, kobe, client.chat.completions, client.embeddings]
             hooks = kobe_hooks(kobe, recorder, profile=_profile(), coords="pixel", shim=shim)
             self.assertEqual(hook_call_problems(targets, hooks), [])
 
@@ -589,6 +589,27 @@ class ExploreTests(unittest.TestCase):
                 self.assertEqual(vlm.NEXT_ACTION_PLAN_PROMPT.count(KOREAN_APP), 1)
                 self.assertEqual(vlm.NEXT_ACTION_PLAN_PROMPT.replace(KOREAN_APP, ""), original)
         self.assertEqual(vlm.NEXT_ACTION_PLAN_PROMPT, original)
+
+    def test_a_list_answer_to_the_merge_audit_means_nothing_to_merge(self) -> None:
+        """원본이 읽는 답은 그대로 두고, 멈추던 목록 답만 원본의 '못 읽은 답'과 같은 결과로 봅니다."""
+        issue = {"type": "merge_nodes", "node_a": "s1", "node_b": "s2"}
+        client = Mock()
+
+        def ask(text: str) -> dict:
+            message = SimpleNamespace(content=text)
+            client.chat.completions.create.return_value = SimpleNamespace(
+                choices=[SimpleNamespace(message=message)], usage=None)
+            return graph_module.audit_merge_nodes(client, "")
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(vlm.token_tracker, "record"):
+            kobe, recorder, _ = self._kobe(directory, FakeDevice(taps={}, backs={}))
+            unread = ask("not json")
+            with kobe_hooks(kobe, recorder), patch.object(vlm.token_tracker, "record"):
+                self.assertEqual(ask(json.dumps({"issues": [issue], "summary": "s"})), {"issues": [issue], "summary": "s"})
+                self.assertEqual(recorder.unread_audits, 0)
+                self.assertEqual(ask("[]"), unread)
+                self.assertEqual(ask(json.dumps([issue])), unread)
+            self.assertEqual(recorder.unread_audits, 2)
 
     def test_only_unread_action_answers_are_read_again(self) -> None:
         """실제 Qwen 답 17개(12-26). 원래 읽히던 8개는 결과가 그대로이고, 못 읽던 9개는 답에 적힌 행동이 나옵니다."""

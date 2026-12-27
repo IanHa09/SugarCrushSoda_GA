@@ -6,6 +6,7 @@ UI-KOBE 파일(ui_kobe/)은 고치지 않습니다. explore()가 도는 동안�
                          이 화면에서 막은 지시를 탐색 기록에 '실행 안 됨'으로 덧붙임
   - predict_next_action  막은 지시는 'blocked' 행동으로 바꾸고, wait도 한 스텝으로 기록
   - _parse_agent_response  원래 코드가 못 읽은 행동 답만 다시 읽음(reread_action)
+  - audit_merge_nodes    합칠 화면을 묻는 답이 목록 모양이라 못 읽으면 원본의 "못 읽은 답"처럼 없음으로 봄
   - _tool_call_to_aitk   GPT 계열 좌표(축소 이미지의 픽셀)를 UI-KOBE가 기대하는 0~1000으로 변환
   - identify_state, merge_nodes, navigate_to_node  스텝마다 어느 노드였는지, 경로 재생 중인지
   - token_tracker.record LLM 호출 사용량을 llm_usage.jsonl로
@@ -79,6 +80,7 @@ class Recorder:
         self.steps = 0
         self.blocked_steps = 0
         self.reread_steps = 0
+        self.unread_audits = 0  # 못 읽어서 "합칠 화면 없음"으로 본 점검 답
         self.frames = 0
         self.node: str | None = None  # 지금 화면의 노드(UI-KOBE가 마지막으로 판정한 것)
         self.frame: str | None = None  # 지금 화면 캡처(run 폴더 기준 경로)
@@ -344,11 +346,12 @@ def kobe_hooks(kobe, recorder: Recorder, *, profile=None, coords: str = "norm100
 
     chat_args: 모델 이름을 받아 LLM 요청에 더할 인자를 돌려주는 함수(추론 설정, 제공사)."""
     import ui_kobe.kobe as kobe_module
+    import ui_kobe.utils.graph_manager as graph_module
     import ui_kobe.utils.vlm_utils as vlm
 
     plan, predict = kobe_module.plan_next_action, kobe_module.predict_next_action
     to_aitk, record = vlm._tool_call_to_aitk, vlm.token_tracker.record
-    parse = vlm._parse_agent_response
+    parse, audit = vlm._parse_agent_response, graph_module.audit_merge_nodes
     identify, merge, navigate = kobe.graph.identify_state, kobe.graph.merge_nodes, kobe.navigate_to_node
     make_id, describe_id = kobe.graph._make_node_id, kobe.graph._sanitize_description_for_node_id
 
@@ -408,6 +411,13 @@ def kobe_hooks(kobe, recorder: Recorder, *, profile=None, coords: str = "norm100
             recorder.merged[node_key(remove_id)] = node_key(keep_id)
         return done
 
+    def audited(*args, **kwargs):
+        try:
+            return audit(*args, **kwargs)
+        except AttributeError:  # Qwen이 {"issues": []} 대신 []로 답하면 원본이 멈춥니다(12-27 애니팡 2번)
+            recorder.unread_audits += 1
+            return {"issues": [], "summary": "parse error"}
+
     def navigated(target_node):
         recorder.blind = True  # 시작 노드부터 저장된 행동을 화면 확인 없이 재생합니다.
         try:
@@ -430,6 +440,7 @@ def kobe_hooks(kobe, recorder: Recorder, *, profile=None, coords: str = "norm100
         (kobe_module, "predict_next_action", predicted),
         (vlm.token_tracker, "record", recorded),
         (vlm, "_parse_agent_response", parsed),
+        (graph_module, "audit_merge_nodes", audited),
         (vlm, "NEXT_ACTION_PLAN_PROMPT",
          vlm.NEXT_ACTION_PLAN_PROMPT.replace("App name: {app_name}\n", "App name: {app_name}\n" + KOREAN_APP, 1)),
         (kobe.graph, "identify_state", identified),
