@@ -51,7 +51,8 @@ MAX_BUTTON_LIMIT = 10
 
 # [사전지식 빼기 실험] KNOWLEDGE_OFF에 적은 지식을 빼고 돌립니다(쉼표로 여러 개, all이면 전부).
 #   layout_hints : 장르에서 흔한 UI 형태 설명
-#   nav_bar      : 탭바 규칙·탭바 전용 찾기·탭 수만큼 늘린 버튼 상한, UI 형태 설명 중 탭바 이야기
+#   nav_bar      : 탭바 규칙·탭바 전용 찾기, UI 형태 설명과 막힘 재분석 문장 중 탭바 이야기
+#                  (버튼 상한은 그대로 둡니다. 지식의 효과만 보려는 실험이라서)
 #   screen_types : 화면 타입 설명·고르는 원칙, 화면 역할 목록(타입 이름은 플레이 화면 판정에 필요해 남김)
 # 안전 규칙(play_entry_labels, external_labels, 플레이에서 나오기)은 늘 켭니다.
 KNOWLEDGE_KINDS = frozenset({"layout_hints", "nav_bar", "screen_types"})
@@ -67,6 +68,25 @@ def parse_knowledge_off(text: str) -> frozenset[str]:
 
 
 KNOWLEDGE_OFF = parse_knowledge_off(os.getenv("KNOWLEDGE_OFF", ""))
+
+# 지식을 끈 조건에서만 조사 프롬프트에서 빼는 문구(survey.py와 navigator의 막힘 설명에 있음).
+_OFF_PHRASES = {
+    "nav_bar": (
+        "(탭바 포함)",
+        "(탭바 규칙의 탭 포함)",
+        "탭바·네비게이션 바의 탭, ",
+        "\n- 화면 아래(또는 옆) 탭바가 어둡게 가려지지 않고 또렷하게 보이면 이 화면은 팝업이 아니라 "
+        "그 탭의 화면이다. 그 탭바의 탭을 모두 넣는다.",
+    ),
+    "layout_hints": (" 이름과 region은 위 UI 형태 설명을 따른다.",),
+}
+
+
+def drop_off_phrases(prompt: str, off: frozenset[str] = KNOWLEDGE_OFF) -> str:
+    for kind in off:
+        for phrase in _OFF_PHRASES.get(kind, ()):
+            prompt = prompt.replace(phrase, "")
+    return prompt
 
 _SCREEN_TYPE_ID = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -619,6 +639,7 @@ class GameProfile:
     nav_tabs: tuple[str, ...] = ()
     # 탭 이름은 모르지만 탭바가 있을 수 있을 때, 버튼 후보에 더 허용할 탭 수(장르 수준).
     nav_max_tabs: int = 0
+    min_button_limit: int = 0  # 탭바 지식을 빼도 버튼 상한은 줄지 않게 without_knowledge가 채움
     play_entry_labels: tuple[str, ...] = ()
     # 게임 밖으로 나가는 공유·초대 버튼. 플레이 진입처럼 기록만 하고 누르지 않습니다.
     external_labels: tuple[str, ...] = ()
@@ -656,7 +677,7 @@ class GameProfile:
         """프롬프트에 적는 버튼 후보 최대 개수. 탭바 탭이 있을 수 있으면 그만큼 늘립니다
         (지금 선택된 탭 하나는 누를 필요가 없어 뺍니다)."""
         extra = max(0, self.expected_tabs - 1)
-        return min(BASE_BUTTON_LIMIT + extra, MAX_BUTTON_LIMIT)
+        return max(min(BASE_BUTTON_LIMIT + extra, MAX_BUTTON_LIMIT), self.min_button_limit)
 
     def summary_line(self) -> str:
         source = "games.txt" if self.known else "games.txt에 없음 → _default"
@@ -832,7 +853,10 @@ def without_knowledge(profile: GameProfile, off: frozenset[str]) -> GameProfile:
         profile = replace(profile, layout_hints=())
     if "nav_bar" in off:
         hints = tuple(hint for hint in profile.layout_hints if not re.search("탭바|네비게이션 바", hint))
-        profile = replace(profile, layout_hints=hints, nav_bar_position="none", nav_tabs=(), nav_max_tabs=0)
+        profile = replace(
+            profile, layout_hints=hints, nav_bar_position="none", nav_tabs=(), nav_max_tabs=0,
+            min_button_limit=profile.button_limit,
+        )
     if "screen_types" in off:
         types = tuple(replace(screen, description="") for screen in profile.screen_types)
         profile = replace(profile, screen_types=types, screen_type_rules=(), screen_map=None)

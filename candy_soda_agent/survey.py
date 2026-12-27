@@ -22,7 +22,7 @@ from config import (
     SURVEY_LLM_MAX_OUTPUT_TOKENS,
     SURVEY_MODEL,
 )
-from game_knowledge import GameProfile, active_profile, survey_prompt_block
+from game_knowledge import drop_off_phrases, GameProfile, active_profile, survey_prompt_block
 from grid_detector import detect_grid_shape
 from image_utils import board_fingerprint
 from llm_request import request_structured_vision
@@ -181,7 +181,7 @@ def analyze_survey_screen(
         client,
         model=SURVEY_MODEL,
         system_prompt=SYSTEM_PROMPT,
-        prompt=prompt,
+        prompt=drop_off_phrases(prompt),
         full_image=full_image,
         board_image=board_image,
         board_note=BOARD_NOTE,

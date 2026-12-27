@@ -7,18 +7,25 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACKAGE_DIR))
 
 from game_knowledge import (  # noqa: E402
+    _OFF_PHRASES,
     KNOWLEDGE_KINDS,
+    drop_off_phrases,
     load_game_profile,
     parse_knowledge_off,
     survey_prompt_block,
     without_knowledge,
 )
+import survey  # noqa: E402
 from llm_request import MalformedAnswer  # noqa: E402
+from navigation import navigator  # noqa: E402
 from schemas import SurveyDecision  # noqa: E402
 from test_play_policy import AutodriveHarness, _bundle, _button  # noqa: E402
 
@@ -50,6 +57,31 @@ class KnowledgeOffTests(unittest.TestCase):
         self.assertNotIn("고르는 원칙", block("screen_types"))
         self.assertNotIn("화면 역할", block("screen_types"))
         self.assertIn("- home\n", block("screen_types"))  # 이름은 남고 설명만 빠짐
+
+    def test_button_limit_stays_the_same(self) -> None:
+        self.assertEqual(self.full.button_limit, 10)
+        for off in [{kind} for kind in KNOWLEDGE_KINDS] + [KNOWLEDGE_KINDS]:
+            self.assertEqual(without_knowledge(self.full, frozenset(off)).button_limit, 10, off)
+
+    def test_leftover_phrases_go_only_with_their_knowledge(self) -> None:
+        def prompt(*off: str) -> str:
+            hint = navigator._stuck_hint(SurveyDecision(screen_type="home"), None, "home")
+            with (
+                patch.object(survey, "request_structured_vision", side_effect=RuntimeError) as request,
+                patch.object(survey, "drop_off_phrases", lambda text: drop_off_phrases(text, frozenset(off))),
+                self.assertRaises(RuntimeError),
+            ):
+                profile = without_knowledge(self.full, frozenset(off))
+                survey.analyze_survey_screen(None, np.zeros((20, 10, 3)), profile=profile, stuck_hint=hint)
+            return request.call_args.kwargs["prompt"]
+
+        phrases = [(kind, phrase) for kind, group in _OFF_PHRASES.items() for phrase in group]
+        for off in [(), ("nav_bar",), ("layout_hints",), ("screen_types",), tuple(KNOWLEDGE_KINDS)]:
+            text = prompt(*off)
+            for kind, phrase in phrases:
+                # "위 UI 형태 설명을 따른다"는 탭바 규칙 안의 문장이라 탭바를 꺼도 없습니다.
+                gone = kind in off or (kind == "layout_hints" and "nav_bar" in off)
+                self.assertEqual(phrase not in text, gone, (off, phrase))
 
     def test_safety_rules_stay_on(self) -> None:
         bare = without_knowledge(self.full, KNOWLEDGE_KINDS)
