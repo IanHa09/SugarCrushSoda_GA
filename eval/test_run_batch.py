@@ -31,7 +31,7 @@ def _finish(root: Path, name: str, run: str, **settings) -> Path:
 
 class RunBatchTests(unittest.TestCase):
     def test_plan_has_the_54_runs_of_the_minimum_version(self) -> None:
-        self.assertEqual(len(batch.EXPERIMENTS) * 3 * 2, 54)
+        self.assertEqual(sum(name.startswith("M") for name in BY_NAME) * 3 * 2, 54)
         self.assertEqual(len(BY_NAME), len(batch.EXPERIMENTS))
 
     def test_command_and_condition_per_system(self) -> None:
@@ -40,6 +40,8 @@ class RunBatchTests(unittest.TestCase):
         self.assertEqual(autodrive[-2:], ["--game", "Anipang 2"])
         kobe = batch.command(BY_NAME["M2-uikobe"], GAME.title, 100)
         self.assertEqual(kobe[1:5], ["baselines/uikobe/run_kobe.py", "--models", "autodrive", "--taps"])
+        vlm = batch.command(BY_NAME["E1-terra"], GAME.title, 100)
+        self.assertEqual(vlm[1:], ["baselines/vlm_only/run_vlm.py", "--taps", "--steps", "100", "--game", "Anipang 2"])
         env = batch.environment(BY_NAME["M3-no-nav-bar"])
         self.assertEqual((env["KNOWLEDGE_OFF"], env["OPENAI_TAP_MODEL"]), ("nav_bar", batch.QWEN))
 

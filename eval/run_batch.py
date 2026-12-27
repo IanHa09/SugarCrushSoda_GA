@@ -78,6 +78,8 @@ EXPERIMENTS = [
     Experiment("M3-no-knowledge", "autodrive", QWEN, "all"),
     Experiment("M4-terra", "autodrive", TERRA),
     Experiment("M4-hydrogen", "autodrive", HYDROGEN),
+    Experiment("E1-terra", "VLM-only", TERRA),
+    Experiment("E1-qwen", "VLM-only", QWEN),
 ]
 
 
@@ -85,8 +87,12 @@ def command(experiment: Experiment, game: str, steps: int) -> list[str]:
     if experiment.system == "autodrive":
         args = ["candy_soda_agent/main.py", "--autodrive", "--survey-taps", "--new-run", "--autodrive-steps", steps]
     else:
-        script = {"UI-KOBE": "uikobe/run_kobe.py", "GUI-explorer": "gui_explorer/run_explorer.py"}[experiment.system]
-        args = [f"baselines/{script}", "--models", "autodrive", "--taps", "--steps", steps]
+        script = {
+            "UI-KOBE": ["uikobe/run_kobe.py", "--models", "autodrive"],
+            "GUI-explorer": ["gui_explorer/run_explorer.py", "--models", "autodrive"],
+            "VLM-only": ["vlm_only/run_vlm.py"],
+        }[experiment.system]
+        args = [f"baselines/{script[0]}", *script[1:], "--taps", "--steps", steps]
     return [sys.executable, *map(str, args), "--game", game]
 
 

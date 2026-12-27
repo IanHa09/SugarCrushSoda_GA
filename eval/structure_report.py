@@ -20,7 +20,7 @@ from score import (
     EVAL_DIR, find_run, is_risky, load_labels, log_dir, read_csv, read_jsonl, run_date, system_of, transitions,
 )
 
-SYSTEM_ORDER = ("autodrive", "UI-KOBE", "GUI-explorer")
+SYSTEM_ORDER = ("autodrive", "UI-KOBE", "GUI-explorer", "VLM-only")
 
 
 def button_text(step: dict) -> str:

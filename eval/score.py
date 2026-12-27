@@ -34,6 +34,7 @@ SYSTEMS = {
     "autodrive": "output/{game}/runs",
     "UI-KOBE": "baselines/uikobe/runs/{game}",
     "GUI-explorer": "baselines/gui_explorer/runs/{game}",
+    "VLM-only": "baselines/vlm_only/runs/{game}",
 }
 # $ / 100만 토큰(입력, 출력). 회사별 표준 가격(캐시 할인 없음), 2026-12 확인. 없는 모델이 섞이면 비용 칸은 '-'.
 PRICES = {

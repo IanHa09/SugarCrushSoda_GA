@@ -86,13 +86,14 @@ python eval/score.py dream_mania <run 폴더> --add-unlabeled  # 라벨 없는 �
    | autodrive | `output/<게임>/runs/` |
    | UI-KOBE | `baselines/uikobe/runs/<게임>/` |
    | GUI-explorer | `baselines/gui_explorer/runs/<게임>/` |
+   | VLM-only | `baselines/vlm_only/runs/<게임>/` |
 
    시스템별 평균은 표에 들어간 run을 그대로 평균하므로, 본 실험만 보려면 `--since <실험 날짜>`를 붙인다. 비용($)은 `score.py`의 `PRICES`(회사별 표준 가격, 캐시 할인 없음)로 계산하고, 가격표에 없는 모델이 섞이면 `-`로 둔다. `run.json`에 실험 이름이 있으면 `autodrive [M1-qwen]`처럼 조건별로 따로 평균한다.
 3. `--edges 20`으로 만든 `edge_check/<run>.html`을 열어 틀린 간선 번호를 적는다. M5 = 1 − 틀린 수 ÷ 고른 수. 간선은 고정 시드로 고르므로 다시 실행해도 같다.
 
 ## 추가 실험 연속 실행 (`run_batch.py`)
 
-조건표는 `run_batch.py`의 `EXPERIMENTS`다(9개 조건 × 게임 3개 × 2회 = 54 run).
+조건표는 `run_batch.py`의 `EXPERIMENTS`다(최소 버전 M1~M4: 9개 조건 × 게임 3개 × 2회 = 54 run, VLM 단독 E1: 2개 조건 12 run).
 
 ```
 python eval/run_batch.py --dry-run                                  # 남은 run만 보기
