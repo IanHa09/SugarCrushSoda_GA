@@ -1,0 +1,2 @@
+﻿session,session_id,steps,taps,taps_changed,taps_unchanged,taps_unknown,hit_rate,change_source,refine_used,refine_found,refine_not_found,refine_errors,refine_median_shift_px,back_keys,escapes,restarts,new_screens,cum_screens,new_transitions,cum_transitions,stop
+1,2026-12-02_09-31-45,34,32,16,16,0,0.5,tap_effect,33,27,6,0,140.0,0,0,0,5,5,13,13,converged

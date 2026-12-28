@@ -1,0 +1,126 @@
+{
+  "screen_type": "popup",
+  "screen_role": "friends",
+  "summary": "Candy Crush Soda Saga의 친구 초대 팝업으로, 친구와 함께하면 더 즐거움을 강조하며 친구를 추가하는 옵션이 포함되어 있다.",
+  "visible_text": [
+    "친구",
+    "메시지함",
+    "친구들과 함께하면 더 즐거워요!",
+    "하트를 보내주고 어려운 상황에서 당신을 도와줄 수 있어요.",
+    "계속 플레이해 소설을 해제하세요!",
+    "친구 더 추가"
+  ],
+  "game_elements": [
+    {
+      "category": "ui",
+      "name": "친구 초대 메시지",
+      "evidence": "팝업에 친구 초대 메시지 내용 포함"
+    },
+    {
+      "category": "ui",
+      "name": "친구 버튼",
+      "evidence": "친구와 관련된 기능 선택 가능"
+    },
+    {
+      "category": "ui",
+      "name": "메시지함 버튼",
+      "evidence": "메시지함 탭 선택 가능"
+    },
+    {
+      "category": "ui",
+      "name": "친구 초대 버튼",
+      "evidence": "'친구 더 추가' 버튼 존재"
+    },
+    {
+      "category": "ui",
+      "name": "상단 정보 아이콘",
+      "evidence": "정보 아이콘이 상단에 위치"
+    }
+  ],
+  "button_candidates": [
+    {
+      "label": "첫째 탭 (점포 간판 모양 아이콘에 빨간 느낌표 배지 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.10420650095602295,
+        "y": 0.9496753246753247
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "셋째 탭 (노란 별 아이콘 위에 녹색 판 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.5105162523900574,
+        "y": 0.9496753246753247
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "넷째 탭 (파란 다이아몬드형 테두리 안 흰 사람 세 명 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.7170172084130019,
+        "y": 0.9496753246753247
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "다섯째 탭 (분홍색 체크 마크가 있는 달력 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.9206500956022945,
+        "y": 0.9496753246753247
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "친구 더 추가",
+      "role": "progression",
+      "bbox": {
+        "x1": 253,
+        "y1": 1470,
+        "x2": 771,
+        "y2": 1564
+      },
+      "center": {
+        "x": 0.4895,
+        "y": 0.8209
+      },
+      "region": "content",
+      "confidence": 1.0,
+      "reason": "진행을 위한 다음 단계로 리디렉션"
+    },
+    {
+      "label": "정보 아이콘",
+      "role": "structure",
+      "bbox": {
+        "x1": 57,
+        "y1": 126,
+        "x2": 103,
+        "y2": 174
+      },
+      "center": {
+        "x": 0.0765,
+        "y": 0.0812
+      },
+      "region": "top_bar",
+      "confidence": 1.0,
+      "reason": "상단에 정보 관련 추가 기능으로 확인"
+    }
+  ],
+  "evidence_notes": [],
+  "uncertainties": []
+}

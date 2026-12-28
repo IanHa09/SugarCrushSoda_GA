@@ -26,6 +26,7 @@ from game_knowledge import GameProfile, active_profile, survey_prompt_block
 from grid_detector import detect_grid_shape
 from image_utils import board_fingerprint
 from llm_request import request_structured_vision
+from models import coord_rule, coord_size, to_pixels
 from schemas import NormalizedPoint, SurveyDecision
 from storage import (
     load_all_survey_records,
@@ -61,6 +62,17 @@ def _format_survey_context(records: list[dict]) -> str:
     if not summaries:
         return "아직 참고할 조사 기록이 없다."
     return json.dumps(summaries, ensure_ascii=False)
+
+
+def bboxes_to_pixels(decision: SurveyDecision, model: str, width: int, height: int) -> SurveyDecision:
+    """모델이 답한 bbox(모델에 따라 픽셀 또는 0~1000 비율)를 이미지 픽셀로 맞춥니다."""
+
+    for button in decision.button_candidates:
+        box = button.bbox
+        if box is not None:
+            box.x1, box.y1 = map(round, to_pixels(model, box.x1, box.y1, width, height))
+            box.x2, box.y2 = map(round, to_pixels(model, box.x2, box.y2, width, height))
+    return decision
 
 
 def apply_bbox_centers(
@@ -115,6 +127,7 @@ def analyze_survey_screen(
     profile = profile or active_profile()
     context_text = _format_survey_context(survey_context or [])
     image_height, image_width = full_image.shape[:2]
+    max_x, max_y = coord_size(SURVEY_MODEL, image_width, image_height)
     knowledge_text = survey_prompt_block(profile)
     stuck_text = f"\n다시 분석하는 이유(아래가 위 규칙보다 우선):\n{stuck_hint.strip()}\n" if stuck_hint.strip() else ""
 
@@ -139,10 +152,12 @@ def analyze_survey_screen(
 - 가격(₩, $, 원)이 붙었거나 상품·패키지·재화 묶음을 파는 칸은 칸 안의 상품 이름·기간·혜택 글자도
   모두 risky_monetization이다(가격 버튼만이 아니라 그 칸 전체).
 - 닫기(X 아이콘)·뒤로 버튼이 보이면 작은 아이콘이라도 다른 버튼보다 먼저 넣는다(role=safe_navigation).
+- 화면 모서리의 작은 아이콘 버튼(톱니바퀴, i, 프로필 사진 등)도 빠뜨리지 않는다. 재화 옆 +는 위 결제 규칙을 따른다.
+- 레벨 번호처럼 숫자만 다른 같은 종류의 버튼은 지금 누를 수 있는 것 하나만 넣는다(상한에서 한 개로 센다).
 - 팝업·대화상자가 화면을 덮어 뒤 화면이 어둡게 가려져 있으면, 가려진 뒤 화면의 버튼(탭바 포함)은 넣지 않는다.
 - 첫 번째 이미지 크기는 가로 {image_width}px, 세로 {image_height}px이다.
-- 각 버튼 후보는 bbox에 첫 번째 이미지 기준 픽셀 좌표로 버튼이 차지하는 사각형을 적는다
-  (x1,y1 = 왼쪽 위, x2,y2 = 오른쪽 아래, 0 <= x < {image_width}, 0 <= y < {image_height}).
+- 각 버튼 후보는 bbox에 첫 번째 이미지 기준 {coord_rule(SURVEY_MODEL)}로 버튼이 차지하는 사각형을 적는다
+  (x1,y1 = 왼쪽 위, x2,y2 = 오른쪽 아래, 0 <= x < {max_x}, 0 <= y < {max_y}).
 - bbox는 글자만이 아니라 실제로 누르는 버튼/아이콘 전체를 감싼다. 0.5 같은 어림값 대신 보이는 위치를 그대로 적는다.
 - bbox를 적었으면 center는 null로 둔다. 위치를 모르면 bbox와 center를 모두 null로 둔다.
 - region에는 버튼이 놓인 영역을 적는다: bottom_nav(화면 맨 아래에 늘 있는 탭/네비게이션 바),
@@ -175,6 +190,7 @@ def analyze_survey_screen(
         timing_label="SURVEY TIMING",
         missing_response_message="구조화된 조사 응답을 받지 못했습니다.",
     )
+    decision = bboxes_to_pixels(decision, SURVEY_MODEL, image_width, image_height)
     return apply_bbox_centers(decision, image_width, image_height)
 
 

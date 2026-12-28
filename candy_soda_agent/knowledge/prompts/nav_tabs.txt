@@ -7,6 +7,6 @@ You list the tabs of a mobile game's bottom navigation bar. Never invent tabs. D
 - text: 탭에 실제로 보이는 글자. 글자가 없으면 빈 문자열("")로 두고 기능 이름을 지어내지 않는다.
 - icon: 아이콘 모양을 그대로 짧게(예: "달력 아이콘", "사람 두 명 아이콘").
 - is_home: 메인(홈) 화면으로 돌아가는 탭이 분명하면 true.
-- cell: 탭 아이콘 중심이 있는 칸("C2" 형식), x, y: 그 중심의 픽셀 좌표(이 이미지 기준).
+- cell: 탭 아이콘 중심이 있는 칸("C2" 형식), x, y: 그 중심의 {coord_rule}(이 이미지 기준).
 - selected: 지금 선택된(강조된) 탭이면 true.
 탭바가 팝업에 덮여 어둡게 가려져 있으면 covered=true, tabs=[]. 탭바가 없으면 tabs=[].

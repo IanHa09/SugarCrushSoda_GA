@@ -1,0 +1,171 @@
+{
+  "screen_type": "shop",
+  "screen_role": "shop",
+  "summary": "Candy Crush Soda Saga의 상점 화면으로, 재화를 사용하여 아이템을 구매할 수 있는 옵션이 포함되어 있다.",
+  "visible_text": [
+    "상점",
+    "특별 상품",
+    "작은 스낵!",
+    "주간 할인",
+    "골드 특가"
+  ],
+  "game_elements": [
+    {
+      "category": "monetization",
+      "name": "재화 (골드)",
+      "evidence": "화면 상단에 표시된 50 골드."
+    },
+    {
+      "category": "monetization",
+      "name": "특별 상품 버튼",
+      "evidence": "특별 상품 섹션에 아이템들이 나열되어 있음."
+    },
+    {
+      "category": "monetization",
+      "name": "주간 할인 섹션",
+      "evidence": "할인 상품이 포함된 주간 할인 섹션."
+    },
+    {
+      "category": "monetization",
+      "name": "가격 표시",
+      "evidence": "상품마다 적혀 있는 가격 정보."
+    },
+    {
+      "category": "ui",
+      "name": "상점 버튼",
+      "evidence": "하단의 상점 아이콘."
+    }
+  ],
+  "button_candidates": [
+    {
+      "label": "뒤로 화살표 (체크 표시)",
+      "role": "safe_navigation",
+      "bbox": null,
+      "center": {
+        "x": 0.9263862332695985,
+        "y": 0.9258658008658008
+      },
+      "region": "unknown",
+      "confidence": 1.0,
+      "reason": "새 화면 나가기 찾기"
+    },
+    {
+      "label": "둘째 탭 (말풍선 안에 사람 두 명 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.30401529636711283,
+        "y": 0.9258658008658008
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "셋째 탭 (별 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.5019120458891013,
+        "y": 0.9258658008658008
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "넷째 탭 (사람 세 명 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.7017208413001912,
+        "y": 0.9258658008658008
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "다섯째 탭 (달력 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.9024856596558317,
+        "y": 0.9258658008658008
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "구매",
+      "role": "risky_monetization",
+      "bbox": {
+        "x1": 837,
+        "y1": 1688,
+        "x2": 1013,
+        "y2": 1789
+      },
+      "center": {
+        "x": 0.8843,
+        "y": 0.9407
+      },
+      "region": "content",
+      "confidence": 1.0,
+      "reason": "구매 버튼 포함."
+    },
+    {
+      "label": "주간 할인",
+      "role": "structure",
+      "bbox": {
+        "x1": 0,
+        "y1": 800,
+        "x2": 1045,
+        "y2": 872
+      },
+      "center": {
+        "x": 0.4995,
+        "y": 0.4524
+      },
+      "region": "content",
+      "confidence": 1.0,
+      "reason": "주간 할인 섹션."
+    },
+    {
+      "label": "특별 상품",
+      "role": "structure",
+      "bbox": {
+        "x1": 0,
+        "y1": 420,
+        "x2": 1045,
+        "y2": 480
+      },
+      "center": {
+        "x": 0.4995,
+        "y": 0.2435
+      },
+      "region": "content",
+      "confidence": 1.0,
+      "reason": "특별 상품 리스트."
+    },
+    {
+      "label": "작은 스낵!",
+      "role": "structure",
+      "bbox": {
+        "x1": 0,
+        "y1": 540,
+        "x2": 1045,
+        "y2": 600
+      },
+      "center": {
+        "x": 0.4995,
+        "y": 0.3084
+      },
+      "region": "content",
+      "confidence": 1.0,
+      "reason": "작은 스낵 섹션."
+    }
+  ],
+  "evidence_notes": [],
+  "uncertainties": []
+}

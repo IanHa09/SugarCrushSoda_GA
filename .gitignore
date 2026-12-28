@@ -5,7 +5,10 @@ __pycache__/
 .env.*
 !.env.example
 .vscode/
-output/
 memory.jsonl
 candy_soda_agent/output/
-Claude outputs/
+Claude outputs/  
+frames/
+baselines/*/runs/
+debugging outputs/
+output/

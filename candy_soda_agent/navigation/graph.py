@@ -650,6 +650,24 @@ class GraphStore:
         with JOURNEY_PATH.open("a", encoding="utf-8") as output:
             output.write(json.dumps(record, ensure_ascii=False) + "\n")
 
+    # -- 채점용 기록(eval/). 탐색 판단에는 쓰지 않습니다 ------------------------
+
+    def save_frame(self, name: str, image) -> str | None:
+        """스텝 캡처를 frames/<name>.jpg로 저장하고 navigation 폴더 기준 경로를 돌려줍니다."""
+        path = ROOT / "frames" / f"{name}.jpg"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            saved = cv2.imwrite(str(path), image, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        except Exception as error:  # noqa: BLE001 - 측정 기록 실패로 탐색을 멈추지 않습니다.
+            print(f"[EVAL] 스텝 캡처 저장 실패: {error}")
+            return None
+        return f"frames/{name}.jpg" if saved else None
+
+    def log_usage(self, record: dict) -> None:
+        # LLM 호출 사용량 한 줄을 llm_usage.jsonl에 추가합니다.
+        with (ROOT / "llm_usage.jsonl").open("a", encoding="utf-8") as output:
+            output.write(json.dumps(record, ensure_ascii=False) + "\n")
+
     def save(self) -> None:
         ROOT.mkdir(parents=True, exist_ok=True)
         GRAPH_PATH.write_text(

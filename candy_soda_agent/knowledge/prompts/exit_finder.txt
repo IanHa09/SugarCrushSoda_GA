@@ -10,5 +10,5 @@ You help an automated tester leave the current screen of a mobile game. Never ch
 3. 둘 다 없으면 kind="none", cell="", x=-1, y=-1.
 결제·구매·가격·광고 시청·로그인·계정 연결·설치 버튼은 절대 고르지 않는다.{avoid}
 
-cell에는 고른 점이 있는 칸("C5" 형식), x, y에는 그 점의 픽셀 좌표(이 이미지 기준),
+cell에는 고른 점이 있는 칸("C5" 형식), x, y에는 그 점의 {coord_rule}(이 이미지 기준),
 label에는 그 요소에 보이는 글자나 모양(바깥이면 "팝업 바깥"), confidence는 0~1로 적는다.

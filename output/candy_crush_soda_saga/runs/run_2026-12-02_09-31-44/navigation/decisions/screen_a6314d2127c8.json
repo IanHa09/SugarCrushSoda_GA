@@ -1,0 +1,109 @@
+{
+  "screen_type": "popup",
+  "screen_role": "offer_popup",
+  "summary": "Candy Crush Soda Saga의 활동 알림 팝업으로, 게임에 참여하여 보상을 받을 수 있는 옵션을 설명하고 있다.",
+  "visible_text": [
+    "활동",
+    "즐기고, 이기고, 전진해요!",
+    "활동에 참여해 더 재미있고 큰 보상을 받고, 더 힘차게 진행하세요. 계속 플레이하여 보상을 해주세요!",
+    "플레이!"
+  ],
+  "game_elements": [
+    {
+      "category": "ui",
+      "name": "활동 타이틀",
+      "evidence": "활동"
+    },
+    {
+      "category": "ui",
+      "name": "보상 설명",
+      "evidence": "즐기고, 이기고, 전진해요!"
+    },
+    {
+      "category": "ui",
+      "name": "플레이 버튼",
+      "evidence": "플레이!"
+    }
+  ],
+  "button_candidates": [
+    {
+      "label": "정보 아이콘",
+      "role": "safe_navigation",
+      "bbox": null,
+      "center": {
+        "x": 0.2638623326959847,
+        "y": 0.056818181818181816
+      },
+      "region": "unknown",
+      "confidence": 1.0,
+      "reason": "새 화면 나가기 찾기"
+    },
+    {
+      "label": "첫째 탭 (가게 간판과 천막 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.10133843212237094,
+        "y": 0.9329004329004329
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "둘째 탭 (사람 두 명 말풍선 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.26003824091778205,
+        "y": 0.9318181818181818
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "셋째 탭 (노란 별 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.41586998087954113,
+        "y": 0.9291125541125541
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "넷째 탭 (세 사람 모양 다이아몬드 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.7466539196940727,
+        "y": 0.9242424242424242
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "플레이",
+      "role": "progression",
+      "bbox": {
+        "x1": 410,
+        "y1": 1652,
+        "x2": 634,
+        "y2": 1784
+      },
+      "center": {
+        "x": 0.499,
+        "y": 0.9297
+      },
+      "region": "content",
+      "confidence": 0.9,
+      "reason": "플레이 버튼으로 다음 화면으로 진행."
+    }
+  ],
+  "evidence_notes": [],
+  "uncertainties": []
+}

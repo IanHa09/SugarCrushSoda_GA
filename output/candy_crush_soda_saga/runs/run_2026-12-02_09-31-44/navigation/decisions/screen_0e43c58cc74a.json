@@ -1,0 +1,110 @@
+{
+  "screen_type": "popup",
+  "screen_role": "info_popup",
+  "summary": "Candy Crush Soda Saga의 팀 초대 안내 팝업으로, 팀원에게 하트를 요청하고 도움을 받을 수 있는 가능한 옵션을 설명하고 있다.",
+  "visible_text": [
+    "함께하면 더 좋아요!",
+    "팀원에게 하트를 받고",
+    "레벨 26에 도달해 팀을 잠금 해제하세요!",
+    "플레이"
+  ],
+  "game_elements": [
+    {
+      "category": "ui",
+      "name": "플레이 버튼",
+      "evidence": "화면 중앙에 플레이 버튼이 위치함."
+    },
+    {
+      "category": "ui",
+      "name": "팀 아이콘",
+      "evidence": "화면 하단에서 팀 아이콘이 나타남."
+    },
+    {
+      "category": "ui",
+      "name": "별 아이콘",
+      "evidence": "화면 하단 탭에 별 아이콘이 나타남."
+    },
+    {
+      "category": "ui",
+      "name": "알림 아이콘",
+      "evidence": "화면 하단 왼쪽에 알림 아이콘이 보임."
+    },
+    {
+      "category": "ui",
+      "name": "하트 요청 설명",
+      "evidence": "하트를 요청할 수 있는 설명이 포함됨."
+    }
+  ],
+  "button_candidates": [
+    {
+      "label": "첫째 탭 (가게 형태 아이콘, 오른쪽 위 빨간색 느낌표 배지)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.07839388145315487,
+        "y": 0.9724025974025974
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "둘째 탭 (말풍선 안에 분홍색과 하늘색 사람 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.1826003824091778,
+        "y": 0.9713203463203464
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "셋째 탭 (노란 별 아이콘 위 초록 바닥)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.37858508604206503,
+        "y": 0.9702380952380952
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "다섯째 탭 (달력 아이콘, 분홍색 체크 표시)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.9464627151051626,
+        "y": 0.9242424242424242
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "플레이",
+      "role": "progression",
+      "bbox": {
+        "x1": 426,
+        "y1": 1520,
+        "x2": 620,
+        "y2": 1580
+      },
+      "center": {
+        "x": 0.5,
+        "y": 0.8387
+      },
+      "region": "popup",
+      "confidence": 0.95,
+      "reason": "게임 시작을 위한 버튼이므로 진행 버튼으로 분류."
+    }
+  ],
+  "evidence_notes": [
+    "화면 디자인이 초대 및 도움 요청에 중점을 둠.",
+    "핵심 메시지를 강조하는 구조."
+  ],
+  "uncertainties": []
+}

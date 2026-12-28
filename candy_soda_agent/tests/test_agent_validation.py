@@ -41,6 +41,11 @@ class AgentValidationTests(unittest.TestCase):
         data.update(overrides)
         return self.AgentDecision(**data)
 
+    def _response(self, decision):
+        """chat.completions 응답 모양."""
+        message = SimpleNamespace(content=decision.model_dump_json())
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
     def test_popup_swap_is_rejected(self) -> None:
         decision = self._decision(detected_ui_state="popup")
         self.assertFalse(self.validate_decision(decision)[0])
@@ -92,23 +97,19 @@ class AgentValidationTests(unittest.TestCase):
         decision = self._decision(action="wait", source=None, target=None)
         captured_request = {}
 
-        class FakeResponses:
-            def parse(self, **request):
-                captured_request.update(request)
-                return SimpleNamespace(output_parsed=decision)
+        def create(**request):
+            captured_request.update(request)
+            return self._response(decision)
 
-        client = SimpleNamespace(responses=FakeResponses())
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
         image = np.zeros((64, 64, 3), dtype=np.uint8)
 
         result = analyze_screen(client, image, image)
 
-        self.assertIs(result, decision)
-        self.assertEqual(
-            captured_request["max_output_tokens"],
-            LLM_MAX_OUTPUT_TOKENS,
-        )
-        content = captured_request["input"][1]["content"]
-        image_inputs = [item for item in content if item["type"] == "input_image"]
+        self.assertEqual(result, decision)
+        self.assertGreater(captured_request["max_completion_tokens"], LLM_MAX_OUTPUT_TOKENS)
+        content = captured_request["messages"][1]["content"]
+        image_inputs = [item["image_url"] for item in content if item["type"] == "image_url"]
         self.assertEqual(image_inputs[0]["detail"], FULL_IMAGE_DETAIL)
         self.assertEqual(image_inputs[1]["detail"], BOARD_IMAGE_DETAIL)
 
@@ -135,11 +136,8 @@ class AgentValidationTests(unittest.TestCase):
             ],
         )
 
-        class FakeResponses:
-            def parse(self, **request):
-                return SimpleNamespace(output_parsed=decision)
-
-        client = SimpleNamespace(responses=FakeResponses())
+        completions = SimpleNamespace(create=lambda **request: self._response(decision))
+        client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
         image = np.zeros((64, 64, 3), dtype=np.uint8)
 
         result = analyze_screen(client, image, image, rows=7, cols=9)

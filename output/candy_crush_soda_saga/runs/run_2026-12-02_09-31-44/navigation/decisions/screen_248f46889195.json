@@ -1,0 +1,170 @@
+{
+  "screen_type": "home",
+  "screen_role": "home",
+  "summary": "Candy Crush Soda Saga의 홈 화면으로, 레벨 진행 상태, 생명 및 재화 표시가 포함되어 있다.",
+  "visible_text": [
+    "+5",
+    "Full",
+    "50",
+    "홈",
+    "9",
+    "10",
+    "8",
+    "!"
+  ],
+  "game_elements": [
+    {
+      "category": "ui",
+      "name": "Life Indicator (Hearts)",
+      "evidence": "생명 수치 나타냄."
+    },
+    {
+      "category": "ui",
+      "name": "Gold Indicator",
+      "evidence": "재화 수치 나타냄."
+    },
+    {
+      "category": "ui",
+      "name": "Level Stars",
+      "evidence": "레벨 진행 상태 보여줌."
+    },
+    {
+      "category": "ui",
+      "name": "Home Button",
+      "evidence": "게임 홈으로 돌아가기."
+    },
+    {
+      "category": "ui",
+      "name": "Next Level Indicator",
+      "evidence": "다음 레벨 번호 보여줌."
+    },
+    {
+      "category": "ui",
+      "name": "Settings Icon",
+      "evidence": "설정 메뉴 접근."
+    },
+    {
+      "category": "ui",
+      "name": "Event Notification",
+      "evidence": "이벤트 알림 존재."
+    },
+    {
+      "category": "ui",
+      "name": "Team Button",
+      "evidence": "팀 관련 메뉴로 이동."
+    },
+    {
+      "category": "ui",
+      "name": "Booster Indicator",
+      "evidence": "부스터 선택 표시."
+    },
+    {
+      "category": "ui",
+      "name": "Candy Icons",
+      "evidence": "게임 요소를 나타냄."
+    }
+  ],
+  "button_candidates": [
+    {
+      "label": "첫째 탭 (분홍 하늘색 사람 두 명 대화 풍선 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.19024856596558318,
+        "y": 0.9448051948051948
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "둘째 탭 (분홍 하늘색 사람 두 명 대화 풍선 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.3030592734225621,
+        "y": 0.9448051948051948
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "넷째 탭 (세 명 사람 아이콘)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.630019120458891,
+        "y": 0.9448051948051948
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "다섯째 탭 (달력 아이콘, 분홍색 체크표시)",
+      "role": "structure",
+      "bbox": null,
+      "center": {
+        "x": 0.8107074569789675,
+        "y": 0.9448051948051948
+      },
+      "region": "bottom_nav",
+      "confidence": 1.0,
+      "reason": "탭바 찾기"
+    },
+    {
+      "label": "?",
+      "role": "unknown",
+      "bbox": {
+        "x1": 974,
+        "y1": 26,
+        "x2": 1045,
+        "y2": 96
+      },
+      "center": {
+        "x": 0.9651,
+        "y": 0.033
+      },
+      "region": "top_bar",
+      "confidence": 0.8,
+      "reason": "도움말 또는 추가 정보 버튼."
+    },
+    {
+      "label": "생명",
+      "role": "unknown",
+      "bbox": {
+        "x1": 42,
+        "y1": 26,
+        "x2": 134,
+        "y2": 96
+      },
+      "center": {
+        "x": 0.0841,
+        "y": 0.033
+      },
+      "region": "top_bar",
+      "confidence": 0.85,
+      "reason": "현재 생명 상태 표시."
+    },
+    {
+      "label": "₩50",
+      "role": "unknown",
+      "bbox": {
+        "x1": 297,
+        "y1": 26,
+        "x2": 374,
+        "y2": 96
+      },
+      "center": {
+        "x": 0.3207,
+        "y": 0.033
+      },
+      "region": "top_bar",
+      "confidence": 0.85,
+      "reason": "재화 상태 표시."
+    }
+  ],
+  "evidence_notes": [],
+  "uncertainties": []
+}
